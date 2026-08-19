@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { AdminSidebar } from '@/components/adminSidebar'; // 🚀 ປ່ຽນ Path ໃຫ້ກົງກັບໂຟນເດີຂອງເຈົ້າ
 import { Menu } from 'lucide-react';
 
@@ -11,6 +12,7 @@ export default function AdminLayout({
 }) {
   // 🚀 State ສຳລັບຄວບຄຸມການ ເປີດ/ປິດ Sidebar ໃນມືຖື
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { data: session } = useSession();
 
   return (
     <div className="min-h-screen bg-slate-50/50 flex flex-col lg:flex-row text-slate-800 antialiased">
@@ -26,7 +28,7 @@ export default function AdminLayout({
         <header className="flex lg:hidden items-center justify-between px-5 py-4 bg-slate-900 text-white sticky top-0 z-40 shadow-md">
           <div className="flex items-center gap-2">
             <span className="text-xl">☕</span>
-            <span className="font-black tracking-tight text-sm">Cafe POS Admin</span>
+            <span className="font-black tracking-tight text-sm">{session?.user?.tenantName || 'Cafe POS Admin'}</span>
           </div>
           
           {/* ປຸ່ມ Hamburger ສໍາລັບກົດເປີດ Sidebar */}

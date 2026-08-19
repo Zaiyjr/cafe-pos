@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireTenantId } from '@/lib/tenant';
 
 // 1. PUT: ແກ້ໄຂຂໍ້ມູນສິນຄ້າ
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> | { id: string } }) {
   try {
-    // 🚀 ແກ້ໄຂການດຶງ params ໃຫ້ປອດໄພ ຮອງຮັບ Next.js ທຸກເວີຊັນ
+    const { tenantId } = await requireTenantId();
+
     const resolvedParams = 'then' in params ? await params : params;
     const id = resolvedParams.id;
 
@@ -14,12 +16,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     const body = await req.json();
     const { name, price, categoryId, description, image } = body;
-
-    // ກວດສອບຄວາມຖືກຕ້ອງຂອງລາຄາ (ປ້ອງກັນການສົ່ງຄ່າທີ່ບໍ່ແມ່ນຕົວເລກ)
     const parsedPrice = typeof price === 'number' ? price : parseFloat(price);
 
     const updatedProduct = await prisma.product.update({
-      where: { id },
+      where: { id, tenantId }, // ບັງຄັບ tenantId ເພື່ອປ້ອງກັນການແກ້ໄຂຂອງຮ້ານອື່ນ
       data: {
         name,
         price: parsedPrice,
@@ -31,6 +31,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     return NextResponse.json(updatedProduct, { status: 200 });
   } catch (error: any) {
+    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
+      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
+    }
     console.error('❌ UPDATE_PRODUCT_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດແກ້ໄຂຂໍ້ມູນສິນຄ້າໄດ້' }, { status: 500 });
   }
@@ -39,7 +42,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 // 2. DELETE: ລົບສິນຄ້າ
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> | { id: string } }) {
   try {
-    // 🚀 ແກ້ໄຂການດຶງ params ໃຫ້ປອດໄພ ຮອງຮັບ Next.js ທຸກເວີຊັນ
+    const { tenantId } = await requireTenantId();
+
     const resolvedParams = 'then' in params ? await params : params;
     const id = resolvedParams.id;
 
@@ -48,11 +52,14 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     }
 
     await prisma.product.delete({
-      where: { id },
+      where: { id, tenantId }, // ບັງຄັບ tenantId ເພື່ອປ້ອງກັນການລົບຂອງຮ້ານອື່ນ
     });
 
     return NextResponse.json({ message: 'ລົບສິນຄ້າສຳເລັດ' }, { status: 200 });
   } catch (error: any) {
+    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
+      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
+    }
     console.error('❌ DELETE_PRODUCT_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດລົບສິນຄ້າໄດ້' }, { status: 500 });
   }

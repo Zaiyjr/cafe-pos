@@ -12,67 +12,185 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// 1. ປະເພດສິນຄ້າ (ເຊັ່ນ: ກາເຟ, ຊາ, ເຂົ້າໜົມ)
+// ==========================================
+// 🏢 1. TABLE TENANT: ເກັບຂໍ້ມູນຮ້ານຄ້າ (SaaS)
+// ==========================================
+model Tenant {
+  id          String    @id @default(cuid()) // 🔒 ໃຊ້ cuid ເພື່ອຄວາມປອດໄພ
+  name        String    
+  slug        String    @unique 
+  plan        Plan      @default(FREE) 
+  isActive    Boolean   @default(true) 
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  users       User[]
+  categories  Category[]
+  products    Product[]
+  orders      Order[]
+  roles       Role[]
+}
+
+enum Plan {
+  FREE
+  PREMIUM
+  ENTERPRISE
+}
+
+// ==========================================
+// 👤 2. TABLE USER: ຜູກກັບ Tenant ແລະ ມີ Role
+// ==========================================
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  password     String
+  name         String
+  isSuperAdmin Boolean  @default(false) // 🔒 Super Admin ສາມາດຈັດການທຸກ Tenant
+  
+  // 🔗 ຜູກກັບ Role (nullable ສຳລັບ Super Admin ທີ່ບໍ່ຂຶ້ນກັບ tenant)
+  roleId    String?
+  role      Role?    @relation(fields: [roleId], references: [id])
+  
+  // 🔗 ຜູກກັບ Tenant (nullable ສຳລັບ Super Admin)
+  tenantId  String?  
+  tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenantId])
+}
+
+// ==========================================
+// 🔑 3. TABLE ROLE: ເກັບຊື່ Role (ເຊັ່ນ: Owner, Cashier, StockManager)
+// ==========================================
+model Role {
+  id          String            @id @default(cuid())
+  name        String            // ຊື່ Role ເຊັ່ນ: "Cashier", "Manager"
+  description String?           // ຄໍາອະທິບາຍໜ້າທີ່
+  isDefault   Boolean           @default(false) // Role ເລີ່ມຕົ້ນ ທີ່ສ້າງໃຫ້ tenant ໃໝ່ອັດຕະໂນມັດ
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  
+  // 🔗 ຜູກກັບ Tenant (ເພື່ອແຍກ custom roles ຕາມ tenant)
+  tenantId    String?
+  tenant      Tenant?           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  users       User[]
+  permissions RolePermission[]  // 🔗 ຜູກກັບສິດຕ່າງໆ
+
+  @@index([tenantId])
+}
+
+// ==========================================
+// 🛡️ 4. TABLE PERMISSION: ເກັບສິດທິທັງໝົດໃນລະບົບ
+// ==========================================
+model Permission {
+  id          String            @id @default(cuid())
+  name        String            @unique // ເຊັ່ນ: "CREATE_PRODUCT", "VIEW_SALES", "VOID_ORDER"
+  description String?           // ຄໍາອະທິບາຍສິດ ເຊັ່ນ: "ສິດໃນການລົບອໍເດີ້"
+  createdAt   DateTime          @default(now())
+  
+  roles       RolePermission[]  // 🔗 ຜູກກັບ Role
+}
+
+// ==========================================
+// 🔗 5. TABLE JOINING (Many-to-Many): ຜູກຄວາມສຳພັນລະຫວ່າງ Role ແລະ Permission
+// ==========================================
+model RolePermission {
+  roleId       String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId]) // ໃຊ້ Composite Key ປ້ອງກັນການຜູກສິດຊໍ້າກັນ
+}
+
+// ==========================================
+// 📂 6. TABLE CATEGORY: ປະເພດສິນຄ້າ
+// ==========================================
 model Category {
-  id        String    @id @default(cuid())
-  name      String    @unique
+  id        String    @id @default(cuid()) // 🔒 ໃຊ້ cuid
+  name      String    
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
   products  Product[]
+
+  tenantId  String
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([name, tenantId]) 
+  @@index([tenantId])
 }
 
-// 2. ລາຍການສິນຄ້າ/ເມນູ
+// ==========================================
+// ☕ 7. TABLE PRODUCT: ລາຍການເມນູສິນຄ້າ
+// ==========================================
 model Product {
-  id          String      @id @default(cuid())
+  id          String      @id @default(cuid()) // 🔒 ໃຊ້ cuid
   name        String
   description String?
   price       Float
-  image       String?     // ເກັບ URL ຂອງຮູບພາບ
+  image       String?     
   isAvailable Boolean     @default(true)
   categoryId  String
   category    Category    @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
   orderItems  OrderItem[]
+
+  tenantId    String
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
 }
 
-// 3. ໃບບິນ / ອໍເດີ້ທີ່ຂາຍອອກ
+// ==========================================
+// 🧾 8. TABLE ORDER: ໃຊ້ cuid ເປັນ ID ຫຼັກ ແລະ ມີ orderNumber ເປັນ String
+// ==========================================
 model Order {
-  id            String      @id @default(cuid())
-  orderNumber   String      @unique // ເຊັ່ນ: CAF-20260528-001
+  id            String      @id @default(cuid()) // 🔒 ID ຫຼັກຂອງລະບົບ ໃຊ້ cuid ເພື່ອຄວາມປອດໄພໃນ API
+  
+  // 🔢 ເລກບິນທີ່ generate ດ້ວຍ code (ເຊັ່ນ CAF-20260528-1234)
+  orderNumber   String
+  
   totalAmount   Float
   discount      Float       @default(0)
   finalAmount   Float
-  paymentMethod String      @default("CASH") // CASH, QR_CODE
+  paymentMethod String      @default("CASH") 
   status        OrderStatus @default(COMPLETED)
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   items         OrderItem[]
+
+  tenantId      String
+  tenant        Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([orderNumber, tenantId])
+  @@index([tenantId])
+  @@index([createdAt])
 }
 
-// 4. ລາຍການສິນຄ້າໃນແຕ່ລະອໍເດີ້ (ກັນລາຄາສິນຄ້າປ່ຽນແປງໃນອະນາຄົດ)
+// ==========================================
+// 🛍️ 9. TABLE ORDERITEM: ລາຍການສິນຄ້າໃນບິນ
+// ==========================================
 model OrderItem {
-  id        String   @id @default(cuid())
-  orderId   String
+  id        String   @id @default(cuid()) // 🔒 ໃຊ້ cuid
+  
+  orderId   String   // 🔗 ຜູກກັບ id (cuid) ຂອງ Order
   order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId String
+  
+  productId String   // 🔗 ຜູກກັບ id (cuid) ຂອງ Product
   product   Product  @relation(fields: [productId], references: [id])
+  
   quantity  Int
-  price     Float    // ບັນທຶກລາຄາ ນະ ເວລາທີ່ຂາຍອັນນັ້ນ
+  price     Float    
   createdAt DateTime @default(now())
 }
 
 enum OrderStatus {
+  PENDING
   COMPLETED
   CANCELLED
-}
-
-// ເຈົ້າຂອງຮ້ານ (ບໍ່ມີພະນັກງານ — ໃຊ້ login ເພື່ອເບິ່ງຍອດຂາຍ)
-model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  password  String
-  name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 }

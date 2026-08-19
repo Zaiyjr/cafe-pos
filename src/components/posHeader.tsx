@@ -9,8 +9,8 @@ export function PosHeader() {
 
   return (
     <div className="flex justify-between items-center mb-4 shrink-0">
-      <h1 className="text-2xl font-black text-gray-800 tracking-tight">
-        ☕ CAFE POS
+      <h1 className="text-2xl font-black text-gray-800 tracking-tight flex items-center gap-2">
+        ☕ {session?.user?.tenantName || 'CAFE POS'}
       </h1>
 
       <div className="flex items-center gap-3">

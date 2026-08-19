@@ -1,18 +1,24 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '../../../lib/prisma';
+import { prisma } from '@/lib/prisma';
+import { requireTenantId } from '@/lib/tenant';
 
 export async function GET() {
   try {
-    // ດຶງຂໍ້ມູນສິນຄ້າທັງໝົດ ທີ່ພ້ອມຂາຍ (isAvailable: true)
+    const { tenantId } = await requireTenantId();
+
     const products = await prisma.product.findMany({
-      include: {category: true},
+      where: { tenantId },
+      include: { category: true },
       orderBy: {
         createdAt: 'desc',
       },
     });
 
     return NextResponse.json(products, { status: 200 });
-  } catch (error) {
+  } catch (error: any) {
+    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
+      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
+    }
     console.error('GET_PRODUCTS_ERROR:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
@@ -21,10 +27,11 @@ export async function GET() {
 // 2. POST: ເພີ່ມສິນຄ້າໃໝ່
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const { name, price, categoryId, description } = body;
+    const { tenantId } = await requireTenantId();
 
-    // Validation ຂໍ້ມູນເບື້ອງຕົ້ນ
+    const body = await req.json();
+    const { name, price, categoryId, description, image } = body;
+
     if (!name || !price || !categoryId) {
       return NextResponse.json({ error: 'ກະລຸນາປ້ອນຂໍ້ມູນໃຫ້ຄົບຖ້ວນ' }, { status: 400 });
     }
@@ -35,12 +42,16 @@ export async function POST(req: Request) {
         price: parseFloat(price),
         categoryId,
         description,
-        image: '/images/default-coffee.png', // ກຳນົດຮູບ Default ໄປກ່ອນ
+        image: image || '/images/default-coffee.png',
+        tenantId
       },
     });
 
     return NextResponse.json(newProduct, { status: 201 });
-  } catch (error) {
+  } catch (error: any) {
+    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
+      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
+    }
     console.error('CREATE_PRODUCT_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດເພີ່ມສິນຄ້າໄດ້' }, { status: 500 });
   }

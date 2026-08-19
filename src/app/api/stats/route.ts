@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requireTenantId } from '@/lib/tenant';
 import { 
   startOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, 
   startOfYear, endOfYear, eachDayOfInterval, eachMonthOfInterval, format 
@@ -7,27 +8,26 @@ import {
 
 export async function GET(request: Request) {
   try {
+    const { tenantId } = await requireTenantId();
+
     const { searchParams } = new URL(request.url);
-    // filter ສໍາລັບກາຟ
     const period = searchParams.get('period') || 'weekly'; 
-    // filter ສໍາລັບປະຫວັດການຂາຍ
     const historyPeriod = searchParams.get('historyPeriod') || 'daily'; 
     
-    // 🚀 1. ຮັບຄ່າຕົວແປວັນທີ ແລະ ເດືອນ ທີ່ສົ່ງມາຈາກ Frontend
-    const selectedDate = searchParams.get('selectedDate');   // ຮູບແບບ 'YYYY-MM-DD'
-    const selectedMonth = searchParams.get('selectedMonth'); // ຮູບແບບ 'YYYY-MM'
+    const selectedDate = searchParams.get('selectedDate');   
+    const selectedMonth = searchParams.get('selectedMonth'); 
 
     const now = new Date();
 
-    // [1]. Query Summary ສໍາລັບ Cards (ຄືເກົ່າ)
+    // [1]. Query Summary ສໍາລັບ Cards (Scoped by tenantId)
     const [daily, weekly, monthly, yearly] = await Promise.all([
-      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { createdAt: { gte: startOfDay(now) } } }),
-      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { createdAt: { gte: startOfWeek(now, { weekStartsOn: 1 }) } } }),
-      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { createdAt: { gte: startOfMonth(now) } } }),
-      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { createdAt: { gte: startOfYear(now) } } }),
+      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { tenantId, createdAt: { gte: startOfDay(now) } } }),
+      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { tenantId, createdAt: { gte: startOfWeek(now, { weekStartsOn: 1 }) } } }),
+      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { tenantId, createdAt: { gte: startOfMonth(now) } } }),
+      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { tenantId, createdAt: { gte: startOfYear(now) } } }),
     ]);
 
-    // [2]. Logic ສໍາລັບກາຟ ປະມວນຜົນຕາມຄ່າ `period` (ຄືເກົ່າ)
+    // [2]. Logic ສໍາລັບກາຟ
     let startDate: Date;
     let endDate: Date;
     let history: { date: string; sales: number }[] = [];
@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       startDate = startOfYear(now);
       endDate = endOfYear(now);
       const orders = await prisma.order.findMany({
-        where: { createdAt: { gte: startDate, lte: endDate } },
+        where: { tenantId, createdAt: { gte: startDate, lte: endDate } },
         select: { createdAt: true, totalAmount: true },
       });
       const monthsInterval = eachMonthOfInterval({ start: startDate, end: endDate });
@@ -59,7 +59,7 @@ export async function GET(request: Request) {
         endDate = endOfWeek(now, { weekStartsOn: 1 });
       }
       const orders = await prisma.order.findMany({
-        where: { createdAt: { gte: startDate, lte: endDate } },
+        where: { tenantId, createdAt: { gte: startDate, lte: endDate } },
         select: { createdAt: true, totalAmount: true },
       });
       daysInterval = eachDayOfInterval({ start: startDate, end: endDate });
@@ -71,9 +71,9 @@ export async function GET(request: Request) {
       });
     }
 
-    // [3]. Logic ສໍາລັບສິນຄ້າຂາຍດີ (ອີງຕາມ Filter ຂອງກາຟ)
+    // [3]. Logic ສໍາລັບສິນຄ້າຂາຍດີ
     const orderItems = await prisma.orderItem.findMany({
-      where: { order: { createdAt: { gte: startDate, lte: endDate } } },
+      where: { order: { tenantId, createdAt: { gte: startDate, lte: endDate } } },
       include: { product: { include: { category: true } } }
     });
 
@@ -92,9 +92,7 @@ export async function GET(request: Request) {
       .sort((a, b) => b.quantity - a.quantity)
       .slice(0, 5);
 
-    // ==========================================
-    // 🚀 ອັບເດດ LOGIC ໃໝ່: ຮອງຮັບການກອງປະຫວັດການຂາຍແບບເລືອກວັນທີ/ເດືອນອິດສະຫຼະ
-    // ==========================================
+    // [4]. ປະຫວັດການຂາຍຍ້ອນຫຼັງ
     let historyStart: Date = startOfDay(now);
     let historyEnd: Date = now;
 
@@ -105,30 +103,22 @@ export async function GET(request: Request) {
       historyStart = startOfMonth(now);
       historyEnd = endOfMonth(now);
     } else if (historyPeriod === 'custom_date' && selectedDate) {
-      // 📅 ກໍລະນີເລືອກວັນທີເຈາະຈົງ (ເຊັ່ນ: 2026-05-31)
       historyStart = new Date(selectedDate);
-      historyStart.setHours(0, 0, 0, 0); // ຕັ້ງແຕ່ເວລາ 00:00 ໂມງ
-
+      historyStart.setHours(0, 0, 0, 0); 
       historyEnd = new Date(selectedDate);
-      historyEnd.setHours(23, 59, 59, 999); // ຈົນຮອດເວລາ 23:59 ໂມງ
+      historyEnd.setHours(23, 59, 59, 999); 
     } else if (historyPeriod === 'custom_month' && selectedMonth) {
-      // 📅 ກໍລະນີເລືອກເດືອນເຈາະຈົງ (ເຊັ່ນ: 2026-05)
       const [year, month] = selectedMonth.split('-').map(Number);
-      
-      // ວັນທີ 1 ຂອງເດືອນນັ້ນ ເວລາ 00:00 ໂມງ
       historyStart = new Date(year, month - 1, 1, 0, 0, 0, 0);
-      
-      // ວັນສຸດທ້າຍ ຂອງເດືອນນັ້ນ ເວລາ 23:59 ໂມງ
       historyEnd = new Date(year, month, 0, 23, 59, 59, 999); 
     } else {
-      // Default ແມ່ນ 'daily' (ມື້ນີ້)
       historyStart = startOfDay(now);
       historyEnd = now;
     }
 
-    // ຄົ້ນຫາ Orders ຕາມຊ່ວງເວລາທີ່ຖືກກອງໄວ້
     const recentOrders = await prisma.order.findMany({
       where: {
+        tenantId,
         createdAt: {
           gte: historyStart,
           lte: historyEnd
@@ -170,7 +160,10 @@ export async function GET(request: Request) {
       recentOrders: formattedRecentOrders
     });
 
-  } catch (error) {
+  } catch (error: any) {
+    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
+      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
+    }
     console.error(error);
     return NextResponse.json({ error: 'Failed to fetch stats' }, { status: 500 });
   }

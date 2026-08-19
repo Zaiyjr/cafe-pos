@@ -16,7 +16,10 @@ interface RecentOrder {
   items: { productName?: string; name?: string; quantity: number }[];
 }
 
+import { useSession } from 'next-auth/react';
+
 export default function AdminDashboardPage() {
+  const { data: session } = useSession();
   const [data, setData] = useState({ 
     summary: { daily: 0, weekly: 0, monthly: 0, yearly: 0 }, 
     history: [],
@@ -69,7 +72,7 @@ export default function AdminDashboardPage() {
         <div>
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
             <span className="p-2 bg-blue-50 text-blue-600 rounded-2xl text-xl">📊</span>
-            Dashboard ຍອດຂາຍ
+            Dashboard ຍອດຂາຍ - {session?.user?.tenantName || 'Cafe POS'}
           </h1>
           <p className="text-xs md:text-sm text-slate-400 mt-1">ວິເຄາະສະຖິຕິການຂາຍ, ລາຍຮັບ ແລະ ປະຫວັດບິນຍ້ອນຫຼັງ</p>
         </div>

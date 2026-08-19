@@ -10,9 +10,21 @@ export default async function Home() {
       <div className="max-w-md w-full bg-white rounded-3xl shadow-xl p-8 text-center border border-gray-100">
         <span className="text-5xl">☕</span>
         <h1 className="text-3xl font-bold text-gray-800 mt-4 tracking-tight">
-          Cafe Management
+          {session?.user?.tenantName || 'Cafe Management'}
         </h1>
-        <p className="text-gray-500 mt-2 text-sm">
+        <div className="flex justify-center gap-2 mt-2">
+          {session?.user?.tenantPlan && (
+            <span className="px-2 py-0.5 bg-amber-100 text-amber-700 text-[10px] font-bold rounded-full uppercase">
+              {session.user.tenantPlan} PLAN
+            </span>
+          )}
+          {session?.user?.role && (
+            <span className="px-2 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded-full uppercase">
+              {session.user.role}
+            </span>
+          )}
+        </div>
+        <p className="text-gray-500 mt-3 text-sm">
           ສະບາຍດີ, <strong>{session?.user?.name}</strong>
         </p>
         <p className="text-xs text-gray-400 mt-1">

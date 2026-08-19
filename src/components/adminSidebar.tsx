@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation';
 import { LayoutDashboard, Package, ArrowLeftRight, Coffee, X } from 'lucide-react';
 import { LogoutButton } from '@/components/logoutButton';
 
+import { useSession } from 'next-auth/react';
+
 // 🚀 ເພີ່ມ Interface Props ເພື່ອຮັບຄ່າການເປີດ/ປິດ ຈາກໜ້າຫຼັກ (Admin Page)
 interface SidebarProps {
   isOpen: boolean;
@@ -13,10 +15,12 @@ interface SidebarProps {
 
 export function AdminSidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname(); // 🚀 ໃຊ້ກວດສອບວ່າຕອນນີ້ຢູ່ Page ໃດ
+  const { data: session } = useSession(); // 🚀 ດຶງຂໍ້ມູນ Tenant ມາສະແດງ
 
   const menuItems = [
     { href: '/admin', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
     { href: '/admin/products', label: 'ຈັດການເມນູ', icon: <Package size={20} /> },
+    { href: '/admin/categories', label: 'ປະເພດສິນຄ້າ', icon: <LayoutDashboard size={20} /> }, // Add Categories link
   ];
 
   return (
@@ -42,7 +46,16 @@ export function AdminSidebar({ isOpen, onClose }: SidebarProps) {
             <div className="bg-blue-600 p-2 rounded-xl text-white shadow-lg shadow-blue-600/30">
               <Coffee size={22} />
             </div>
-            <h2 className="text-xl font-black text-white tracking-tight">Cafe POS</h2>
+            <div>
+              <h2 className="text-lg font-black text-white tracking-tight truncate max-w-[120px]">
+                {session?.user?.tenantName || 'Cafe POS'}
+              </h2>
+              {session?.user?.tenantPlan && (
+                <span className="text-[10px] font-bold text-blue-400">
+                  {session.user.tenantPlan}
+                </span>
+              )}
+            </div>
           </div>
           
           {/* ປຸ່ມກົດປິດ (ສະແດງສະເພາະ Mobile) */}
