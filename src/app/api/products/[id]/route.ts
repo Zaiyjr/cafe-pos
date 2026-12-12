@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireTenantId } from '@/lib/tenant';
+import { requireTenantId, categoryBelongsToTenant } from '@/lib/tenant';
 
 // 1. PUT: ແກ້ໄຂຂໍ້ມູນສິນຄ້າ
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> | { id: string } }) {
@@ -17,6 +17,12 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const body = await req.json();
     const { name, price, categoryId, description, image } = body;
     const parsedPrice = typeof price === 'number' ? price : parseFloat(price);
+
+    // ຖ້າມີການປ່ຽນ category ຕ້ອງຢັ້ງຢືນວ່າເປັນໝວດຂອງຮ້ານນີ້ເທົ່ານັ້ນ
+    // (ສະເພາະແຖວສິນຄ້າຢ່າງດຽວບໍ່ພຽງພໍ ດຽວຈະແນບໄປຫາ category ຮ້ານອື່ນໄດ້)
+    if (categoryId !== undefined && !(await categoryBelongsToTenant(tenantId, categoryId))) {
+      return NextResponse.json({ error: 'ໝວດສິນຄ້າບໍ່ຖືກຕ້ອງ' }, { status: 400 });
+    }
 
     const updatedProduct = await prisma.product.update({
       where: { id, tenantId }, // ບັງຄັບ tenantId ເພື່ອປ້ອງກັນການແກ້ໄຂຂອງຮ້ານອື່ນ
