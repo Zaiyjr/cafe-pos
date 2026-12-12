@@ -94,6 +94,8 @@ Primitive scales (ນິຍາມສະເພາະໃນ globals.css): coffee 5
 - ໄອຄອນ Lucide ເທົ່ານັ້ນ ຂະໜາດ 16/20/24.
 - Chart ເສັ້ນສອງຊຸດ ໃຊ້ brand ກ່ອນ accent ຮອງ; ເສັ້ນແບ່ງຕາຕະລາງ line; ຫ້າມ hex ໃນ graph ເມື່ອ migrate ໜ້ານັ້ນແລ້ວ ໃຫ້ refs ຈາກ token.
 
+ສ່ວນປະຕິບັດແລ້ວໃນ `src/components/ui/` (PR ui-primitives): Button, Input/Textarea/Select/FormField, Card (+Header/Title), Badge, Modal, Table (+TableWrap/THead/TBody/TR/TH/TD), Skeleton (+SkeletonCard), EmptyState, ແລະ `cx` helper — import ຈາກ `@/components/ui` ໃຊ້ໄດ້ເລີຍ ໜ້າໃໝ່ຫ້າມແຕ້ມປຸ່ມ/input ເອງນອກຈາກນີ້.
+
 ## 5. ກົດທີ່ຫ້າມ (ວຽກໃໝ່ທຸກ PR)
 
 1. ຫ້າມ hex/rgb ໃນ `src/**` ນອກ globals.css (ຍົກເວັ້ນ overlay ດຳຂາວເຊັ່ນ bg-black/50 ແລະ ໄອຄອນ G ຂອງ Google).
