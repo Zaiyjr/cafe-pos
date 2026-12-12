@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireTenantId, categoryBelongsToTenant } from '@/lib/tenant';
+import { requirePermission, PERMISSIONS, categoryBelongsToTenant, forbiddenResponse } from '@/lib/tenant';
 
 // 1. PUT: ແກ້ໄຂຂໍ້ມູນສິນຄ້າ
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> | { id: string } }) {
   try {
-    const { tenantId } = await requireTenantId();
+    const { tenantId } = await requirePermission(PERMISSIONS.EDIT_PRODUCT);
 
     const resolvedParams = 'then' in params ? await params : params;
     const id = resolvedParams.id;
@@ -40,6 +40,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
       return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
     }
+    if (error.message === 'FORBIDDEN') {
+      return forbiddenResponse();
+    }
     console.error('❌ UPDATE_PRODUCT_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດແກ້ໄຂຂໍ້ມູນສິນຄ້າໄດ້' }, { status: 500 });
   }
@@ -48,7 +51,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 // 2. DELETE: ລົບສິນຄ້າ
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> | { id: string } }) {
   try {
-    const { tenantId } = await requireTenantId();
+    const { tenantId } = await requirePermission(PERMISSIONS.DELETE_PRODUCT);
 
     const resolvedParams = 'then' in params ? await params : params;
     const id = resolvedParams.id;
@@ -65,6 +68,9 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   } catch (error: any) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
       return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
+    }
+    if (error.message === 'FORBIDDEN') {
+      return forbiddenResponse();
     }
     console.error('❌ DELETE_PRODUCT_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດລົບສິນຄ້າໄດ້' }, { status: 500 });

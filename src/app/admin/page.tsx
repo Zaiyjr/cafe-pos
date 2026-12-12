@@ -64,6 +64,21 @@ export default function AdminDashboardPage() {
     yearly: 'ຍອດຂາຍປີນີ້'
   };
 
+  if (
+    session?.user &&
+    !session.user.isSuperAdmin &&
+    !(session.user.permissions || []).includes('VIEW_SALES')
+  ) {
+    return (
+      <div className="p-4 md:p-8">
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-8 text-center max-w-md mx-auto">
+          <h1 className="text-xl font-black text-slate-800 mb-2">ບໍ່ມີສິດເບິ່ງຍອດຂາຍ</h1>
+          <p className="text-sm text-slate-500">ຕ້ອງການສິດ VIEW_SALES ເພື່ອເຂົ້າໜ້າ Dashboard</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="p-4 md:p-8 bg-slate-50/50 min-h-screen font-sans text-slate-800 antialiased w-full max-w-[1600px] mx-auto space-y-6 md:space-y-8">
       

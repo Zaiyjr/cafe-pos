@@ -35,18 +35,44 @@ export async function getTenantFromSession(): Promise<TenantContext | null> {
   };
 }
 
+/** ລາຍການສິດ (ກົງກັບ Permission.name ໃນ prisma/seed.ts) */
+export const PERMISSIONS = {
+  CREATE_PRODUCT: 'CREATE_PRODUCT',
+  EDIT_PRODUCT: 'EDIT_PRODUCT',
+  DELETE_PRODUCT: 'DELETE_PRODUCT',
+  VIEW_SALES: 'VIEW_SALES',
+  CREATE_ORDER: 'CREATE_ORDER',
+  VOID_ORDER: 'VOID_ORDER',
+} as const;
+
+export type PermissionName = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+
 /**
  * ດຶງ tenantId ຈາກ session — throw error ຖ້າບໍ່ມີ
  * ໃຊ້ໃນ API routes ທີ່ບັງຄັບ tenant
+ *
+ * ໝາຍເຫດ: Super Admin ບໍ່ມີ tenant ໃນຕົວ (tenantId ວ່າງ) ຈຶ່ງໃຊ້ tenant-scoped APIs
+ * ໂດຍກົງບໍ່ໄດ້ — ຕ້ອງຜ່ານການເລືອກ tenant ກ່ອນ (ວຽກອະນາຄົດ) ບໍ່ປ່ອຍໃຫ້ query ດ້ວຍ ''
  */
 export async function requireTenantId(): Promise<TenantContext> {
   const ctx = await getTenantFromSession();
   if (!ctx) {
     throw new Error('UNAUTHORIZED');
   }
-  // Super Admin ບໍ່ບັງຄັບ tenantId
-  if (!ctx.isSuperAdmin && !ctx.tenantId) {
+  if (!ctx.tenantId) {
     throw new Error('NO_TENANT');
+  }
+  return ctx;
+}
+
+/**
+ * ຕ້ອງມີ tenant + permission ທີ່ກຳນົດ ຈຶ່ງຜ່ານ (Super Admin ໄດ້ທຸກສິດເມື່ອມີ tenant context)
+ * ຖ້າຂາດສິດ throw 'FORBIDDEN' — ໃຫ້ catch ໃນ route ແປງເປັນ 403
+ */
+export async function requirePermission(permission: PermissionName): Promise<TenantContext> {
+  const ctx = await requireTenantId();
+  if (!hasPermission(ctx, permission)) {
+    throw new Error('FORBIDDEN');
   }
   return ctx;
 }

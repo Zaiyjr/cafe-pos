@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireTenantId } from '@/lib/tenant';
+import { requireTenantId, requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
 
 // GET: ດຶງປະເພດສິນຄ້າທັງໝົດ ຂອງ tenant
 export async function GET() {
@@ -24,7 +24,8 @@ export async function GET() {
 // POST: ສ້າງປະເພດສິນຄ້າໃໝ່
 export async function POST(req: Request) {
   try {
-    const { tenantId } = await requireTenantId();
+    // ໝວດສິນຄ້າຍັງບໍ່ມີ permission ແຍກຕ່າງຫາກ — ໃຊ້ CREATE_PRODUCT (ຈັດການແຄັດຕາລ໊ອກ)
+    const { tenantId } = await requirePermission(PERMISSIONS.CREATE_PRODUCT);
     
     const body = await req.json();
     const { name } = body;
@@ -44,6 +45,9 @@ export async function POST(req: Request) {
   } catch (error: any) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
       return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
+    }
+    if (error.message === 'FORBIDDEN') {
+      return forbiddenResponse();
     }
     console.error('❌ POST_CATEGORY_ERROR:', error);
     return NextResponse.json(

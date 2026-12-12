@@ -4,9 +4,11 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Store, Users, ShoppingBag, ArrowUpRight } from 'lucide-react';
 import { LogoutButton } from '@/components/logoutButton';
+import { useSession } from 'next-auth/react';
 
 export default function SuperAdminPage() {
   const router = useRouter();
+  const { data: session, status } = useSession();
   const [tenants, setTenants] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [stats, setStats] = useState({ totalTenants: 0, totalUsers: 0 });
@@ -23,6 +25,18 @@ export default function SuperAdminPage() {
       setIsLoading(false);
     }, 1000);
   }, []);
+
+  // ກັນຊັ້ນທີສອງຝັ່ງ client (ຫຼັກແມ່ນ middleware + API ທີ່ backend)
+  if (status === 'authenticated' && !session?.user?.isSuperAdmin) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="bg-white rounded-3xl shadow-sm border border-slate-100 p-8 text-center max-w-md">
+          <h1 className="text-xl font-black text-slate-800 mb-2">ບໍ່ມີສິດເຂົ້າເຖິງ</h1>
+          <p className="text-sm text-slate-500">ໜ້ານີ້ສຳລັບ Super Admin ເທົ່ານັ້ນ</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-800 pb-10">

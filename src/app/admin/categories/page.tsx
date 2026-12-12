@@ -1,10 +1,14 @@
 'use client';
 
 import { useCategory } from './hooks/useCategory';
+import { useSession } from 'next-auth/react';
 
 export default function AdminCategoriesPage() {
   // 🚀 ດຶງ toast ທີ່ເຮົາເພີ່ມໄວ້ໃນ useCategory() ອອກມາໃຊ້ງານ
   const { categories, newCategoryName, setNewCategoryName, isLoading, handleCreateCategory, toast } = useCategory();
+  const { data: session } = useSession();
+  const canCreateCategory =
+    !!session?.user?.isSuperAdmin || (session?.user?.permissions || []).includes('CREATE_PRODUCT');
 
   return (
     <div className="p-6 bg-gray-50 min-h-screen font-sans relative">
@@ -29,7 +33,8 @@ export default function AdminCategoriesPage() {
       <h1 className="text-3xl font-bold text-gray-800 mb-6">🗂️ ຈັດການປະເພດສິນຄ້າ (Categories)</h1>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* ຝັ່ງຊ້າຍ: ຟອມເພີ່ມປະເພດສິນຄ້າ */}
+        {/* ຝັ່ງຊ້າຍ: ຟອມເພີ່ມປະເພດສິນຄ້າ (ສະເພາະຜູ້ມີສິດຈັດການແຄັດຕາລ໊ອກ) */}
+        {canCreateCategory && (
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 h-fit">
           <h2 className="text-lg font-bold text-gray-700 mb-4">ເພີ່ມປະເພດໃໝ່</h2>
           <form onSubmit={handleCreateCategory} className="space-y-4">
@@ -51,6 +56,7 @@ export default function AdminCategoriesPage() {
             </button>
           </form>
         </div>
+        )}
 
         {/* ຝັ່ງຂວາ: ຕາຕະລາງສະແດງຂໍ້ມູນ */}
         <div className="md:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-200">

@@ -6,14 +6,20 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { storeName, email, password, ownerName } = body;
+    // normalize ອີເມວໃຫ້ກົງກັບຕອນ login (authorize ໃຊ້ lowercase) — ກັນ duplicate/ບັນຊີໃຊ້ງານບໍ່ໄດ້ຖ້າໃຊ້ຕົວພິມໃຫຍ່
+    const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
-    if (!storeName || !email || !password || !ownerName) {
+    if (!storeName || !normalizedEmail || !password || !ownerName) {
       return NextResponse.json({ error: 'ກະລຸນາປ້ອນຂໍ້ມູນໃຫ້ຄົບຖ້ວນ' }, { status: 400 });
+    }
+
+    if (String(password).length < 6) {
+      return NextResponse.json({ error: 'ລະຫັດຜ່ານຕ້ອງມີຢ່າງໜ້ອຍ 6 ຕົວອັກສອນ' }, { status: 400 });
     }
 
     // 1. ກວດສອບວ່າ email ນີ້ຖືກໃຊ້ແລ້ວຫຼືຍັງ
     const existingUser = await prisma.user.findUnique({
-      where: { email },
+      where: { email: normalizedEmail },
     });
 
     if (existingUser) {
@@ -66,7 +72,7 @@ export async function POST(req: Request) {
       const user = await tx.user.create({
         data: {
           name: ownerName,
-          email,
+          email: normalizedEmail,
           password: hashedPassword,
           tenantId: tenant.id,
           roleId: ownerRole.id,

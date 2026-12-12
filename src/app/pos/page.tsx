@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { usePos } from './hooks/usePos';
 import { PosCart } from '@/components/posCart';
 import { PosHeader } from '@/components/posHeader';
+import { useSession } from 'next-auth/react';
 
 export default function PosPage() {
   // 🚀 ດຶງຂໍ້ມູນ ແລະ Logic ທັງໝົດມາຈາກ Hook ທີ່ເຮົາອັບເດດໃໝ່
@@ -22,6 +23,10 @@ export default function PosPage() {
     closeCheckoutModal
   } = usePos();
   
+  const { data: session } = useSession();
+  const canCreateOrder =
+    !!session?.user?.isSuperAdmin || (session?.user?.permissions || []).includes('CREATE_ORDER');
+
   // State ສຳລັບເກັບວ່າກຳລັງເລືອກແທັບປະເພດໃດຢູ່ (ຄ່າເລີ່ມຕົ້ນ 'all' ຄືທັງໝົດ)
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>('all');
 
@@ -146,7 +151,7 @@ export default function PosPage() {
         cart={cart}
         updateQuantity={updateQuantity}
         getTotalPrice={getTotalPrice}
-        onCheckout={openCheckoutModal}
+        onCheckout={canCreateOrder ? openCheckoutModal : undefined}
       />
 
       {/* ======================================================= */}

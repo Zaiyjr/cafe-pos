@@ -1,6 +1,7 @@
 "use client";
 
 import { useProduct } from "./hooks/useProduct";
+import { useSession } from 'next-auth/react';
 
 export default function AdminProductsPage() {
   const {
@@ -15,6 +16,13 @@ export default function AdminProductsPage() {
     setEditForm,
     handleDeleteProduct,
   } = useProduct();
+
+  const { data: session } = useSession();
+  const permissions = session?.user?.permissions || [];
+  const isSuperAdmin = !!session?.user?.isSuperAdmin;
+  const canCreateProduct = isSuperAdmin || permissions.includes('CREATE_PRODUCT');
+  const canEditProduct = isSuperAdmin || permissions.includes('EDIT_PRODUCT');
+  const canDeleteProduct = isSuperAdmin || permissions.includes('DELETE_PRODUCT');
 
   // 🚀 Logic Preview: ໃຊ້ຄ່າທີ່ມີ (imageBase64 ຈະມີຄວາມສຳຄັນກວ່າ imageUrl)
   const previewImage = form.imageBase64 || form.imageUrl;
@@ -180,6 +188,7 @@ export default function AdminProductsPage() {
                     ))}
                   </select>
                 </div>
+                {canCreateProduct && (
                 <button
                   type="button"
                   onClick={() => categoryModal.setIsOpen(true)}
@@ -188,10 +197,12 @@ export default function AdminProductsPage() {
                 >
                   +
                 </button>
+                )}
               </div>
             </div>
 
-            {/* ປຸ່ມບັນທຶກ */}
+            {/* ປຸ່ມບັນທຶກ — ສະແດງສະເພາະເມື່ອມີສິດສ້າງ (ເພີ່ມໃໝ່) ຫຼື ແກ້ໄຂ (ຕອນແກ້ໄຂ) */}
+            {(editingId ? canEditProduct : canCreateProduct) && (
             <button
               type="submit"
               className={`w-full py-3 rounded-xl font-bold text-sm text-white shadow-sm transition-all active:scale-[0.98] mt-2 ${
@@ -202,6 +213,7 @@ export default function AdminProductsPage() {
             >
               {editingId ? "✨ ອັບເດດຂໍ້ມູນເມນູ" : "💾 ບັນທຶກເມນູເຂົ້າລະບົບ"}
             </button>
+            )}
           </form>
         </div>
 
@@ -268,6 +280,7 @@ export default function AdminProductsPage() {
                     {/* ປຸ່ມກົດ Action */}
                     <td className="py-3 px-6 text-center">
                       <div className="flex items-center justify-center gap-2">
+                        {canEditProduct && (
                         <button
                           onClick={() => setEditForm(product)}
                           className="w-8 h-8 flex items-center justify-center bg-slate-50 hover:bg-amber-50 text-slate-500 hover:text-amber-600 rounded-xl transition-colors active:scale-90 shadow-sm text-xs"
@@ -275,6 +288,8 @@ export default function AdminProductsPage() {
                         >
                           ✏️
                         </button>
+                        )}
+                        {canDeleteProduct && (
                         <button 
                           onClick={() => handleDeleteProduct(product.id)}
                           className="w-8 h-8 flex items-center justify-center bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 rounded-xl transition-colors active:scale-90 shadow-sm text-xs"
@@ -282,6 +297,7 @@ export default function AdminProductsPage() {
                         >
                           🗑️
                         </button>
+                        )}
                       </div>
                     </td>
                   </tr>

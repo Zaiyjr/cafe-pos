@@ -41,6 +41,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         );
         if (!valid) return null;
 
+        // Tenant ທີ່ປິດໃຊ້ງານ (isActive=false) login ບໍ່ໄດ້ — Super Admin (ບໍ່ມີ tenant) ຜ່ານ
+        if (user.tenantId && (!user.tenant || !user.tenant.isActive)) return null;
+
         const permissions = user.role?.permissions.map(rp => rp.permission.name) || [];
 
         return { 
@@ -60,7 +63,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     ...authConfig.callbacks,
-    jwt({ token, user }) {
+    // session callback ໃຊ້ຮ່ວມຈາກ authConfig (middleware เห็น claims เดียวกัน)
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.tenantId = user.tenantId;
@@ -70,21 +74,43 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = user.role;
         token.permissions = user.permissions;
         token.isSuperAdmin = user.isSuperAdmin;
+        token.claimsCheckedAt = Date.now();
+        return token;
+      }
+
+      // Revalidate claims ຈາກ DB ເປັນຊ່ວງ (60s) ເພື່ອໃຫ້ການປິດ tenant / ຖອນສິດ /
+      // ຍ້າຍ tenant ມີຜົນໂດຍບໍ່ຕ້ອງລໍຖ້າ re-login ຫຼື token ໝົດອາຍຸ
+      const lastCheckedAt = typeof token.claimsCheckedAt === 'number' ? token.claimsCheckedAt : 0;
+      if (token.id && Date.now() - lastCheckedAt > 60_000) {
+        token.claimsCheckedAt = Date.now();
+        const dbUser = await prisma.user.findUnique({
+          where: { id: String(token.id) },
+          include: {
+            tenant: true,
+            role: { include: { permissions: { include: { permission: true } } } },
+          },
+        });
+        if (!dbUser || (dbUser.tenantId && (!dbUser.tenant || !dbUser.tenant.isActive))) {
+          // ບັນຊີຖືກລຶບ ຫຼື tenant ຖືກປິດໃຊ້ງານ → ລຶບ claims ທັງໝົດ (API ຈະຕີກັບ 401)
+          token.id = undefined;
+          token.tenantId = null;
+          token.tenantName = null;
+          token.tenantSlug = null;
+          token.tenantPlan = null;
+          token.role = null;
+          token.permissions = [];
+          token.isSuperAdmin = false;
+        } else {
+          token.tenantId = dbUser.tenantId;
+          token.tenantName = dbUser.tenant?.name;
+          token.tenantSlug = dbUser.tenant?.slug;
+          token.tenantPlan = dbUser.tenant?.plan;
+          token.role = dbUser.role?.name;
+          token.permissions = dbUser.role?.permissions.map((rp) => rp.permission.name) || [];
+          token.isSuperAdmin = dbUser.isSuperAdmin;
+        }
       }
       return token;
-    },
-    session({ session, token }) {
-      if (token.id && session.user) {
-        session.user.id = token.id as string;
-        session.user.tenantId = token.tenantId as string | null | undefined;
-        session.user.tenantName = token.tenantName as string | null | undefined;
-        session.user.tenantSlug = token.tenantSlug as string | null | undefined;
-        session.user.tenantPlan = token.tenantPlan as string | null | undefined;
-        session.user.role = token.role as string | null | undefined;
-        session.user.permissions = (token.permissions as string[]) || [];
-        session.user.isSuperAdmin = token.isSuperAdmin as boolean | undefined;
-      }
-      return session;
     },
   },
 });

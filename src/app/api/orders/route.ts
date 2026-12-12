@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireTenantId } from '@/lib/tenant';
+import { requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
 
 export async function POST(req: Request) {
   try {
-    const { tenantId } = await requireTenantId();
+    const { tenantId } = await requirePermission(PERMISSIONS.CREATE_ORDER);
 
     const body = await req.json();
     // ຫ້າມເຊື່ອ price/totalAmount ຈາກ client — server ຈະຄິດໄລ່ຈາກ DB ເອງ
@@ -80,6 +80,9 @@ export async function POST(req: Request) {
   } catch (error: any) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
       return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
+    }
+    if (error.message === 'FORBIDDEN') {
+      return forbiddenResponse();
     }
     if (error.message === 'INVALID_ORDER_ITEMS') {
       return NextResponse.json({ error: 'ມີສິນຄ້າທີ່ບໍ່ເປັນຂອງຮ້ານຫຼືບໍ່ມີຢູ່ໃນລະບົບ' }, { status: 400 });
