@@ -32,6 +32,19 @@ export default async function Home() {
         </p>
 
         <div className="mt-8 space-y-4">
+          {session?.user && !session.user.tenantId && !session.user.isSuperAdmin ? (
+            <>
+              <p className="text-sm text-amber-700 bg-amber-50 border border-amber-100 rounded-2xl px-4 py-3 font-medium">
+                ເກືອບສຳເລັດ! ຕັ້ງຊື່ຮ້ານຂອງທ່ານກ່ອນເພື່ອເລີ່ມໃຊ້ງານ
+              </p>
+              <Link
+                href="/onboarding"
+                className="flex items-center justify-center gap-3 w-full h-14 rounded-2xl bg-amber-600 text-white font-semibold text-lg hover:bg-amber-700 active:scale-[0.98] transition-all shadow-md shadow-amber-200"
+              >
+                🏪 ຕັ້ງຊື່ຮ້ານຂອງຂ້ອຍ
+              </Link>
+            </>
+          ) : (<>
           <Link
             href="/pos"
             className="flex items-center justify-center gap-3 w-full h-14 rounded-2xl bg-blue-600 text-white font-semibold text-lg hover:bg-blue-700 active:scale-[0.98] transition-all shadow-md shadow-blue-200"
@@ -45,6 +58,7 @@ export default async function Home() {
           >
             📊 ເບິ່ງຍອດຂາຍ
           </Link>
+          </>)}
         </div>
 
         <div className="mt-8 pt-6 border-t border-gray-100">

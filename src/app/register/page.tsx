@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Coffee, Store, User, Mail, Lock, Loader2 } from 'lucide-react';
+import { GoogleButton, GoogleDivider } from '@/components/googleButton';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -83,6 +84,9 @@ export default function RegisterPage() {
             <p className="text-slate-500 text-sm">ກຳລັງພານຳທ່ານໄປໜ້າເຂົ້າສູ່ລະບົບ...</p>
           </div>
         ) : (
+          <>
+          <GoogleButton callbackUrl="/onboarding" label="ສະຫມັກດ້ວຍ Google" />
+          <GoogleDivider />
           <form onSubmit={handleSubmit} className="space-y-4 relative z-10">
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5 ml-1">
@@ -187,6 +191,7 @@ export default function RegisterPage() {
               </Link>
             </p>
           </form>
+          </>
         )}
       </div>
     </div>

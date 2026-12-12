@@ -44,6 +44,23 @@ export const authConfig = {
       const isSuperAdmin = !!auth.user?.isSuperAdmin;
       const hasTenant = !!auth.user?.tenantId;
 
+      // Onboarding (Google user ໃໝ່ທີ່ຍັງບໍ່ມີຮ້ານ): ເຂົ້າໄດ້ສະເພາະຕອນຍັງບໍ່ມີ tenant
+      if (!hasTenant && !isSuperAdmin) {
+        if (pathname === '/onboarding') return true;
+        if (
+          pathname.startsWith('/admin') ||
+          pathname === '/pos' ||
+          pathname.startsWith('/super-admin')
+        ) {
+          return Response.redirect(new URL('/onboarding', nextUrl));
+        }
+      }
+
+      // ມີ tenant ແລ້ວບໍ່ຕ້ອງ onboarding ອີກ
+      if (pathname === '/onboarding' && (hasTenant || isSuperAdmin)) {
+        return Response.redirect(new URL(isSuperAdmin && !hasTenant ? '/super-admin' : '/', nextUrl));
+      }
+
       // /super-admin: Super Admin ເທົ່ານັ້ນ (Route อื่น redirect '/' แทนหน้า login)
       if (pathname.startsWith('/super-admin') && !isSuperAdmin) {
         return Response.redirect(new URL('/', nextUrl));

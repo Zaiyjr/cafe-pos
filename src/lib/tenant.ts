@@ -77,6 +77,14 @@ export async function requirePermission(permission: PermissionName): Promise<Ten
   return ctx;
 }
 
+/** ສ້າງ slug ຈາກຊື່ຮ້ານ (ໃຊ້ຮ່ວມ register + onboarding — ຕ້ອງເປັນແບບດຽວກັນທຸກຈຸດ) */
+export function slugifyStoreName(storeName: string): string {
+  return storeName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)+/g, '');
+}
+
 /**
  * ກວດວ່າ category ເປັນເຄື່ອງຂອງ tenant ນີ້ແທ້ຫຼືບໍ່
  * ໃຊ້ກັນ cross-tenant FK injection: ຫ້າມສ້າງ/ແກ້ໄຂສິນຄ້າໃຫ້ອ້າງ category ຂອງຮ້ານອື່ນ

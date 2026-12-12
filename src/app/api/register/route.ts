@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
+import { slugifyStoreName } from '@/lib/tenant';
 
 export async function POST(req: Request) {
   try {
@@ -26,8 +27,8 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'ອີເມວນີ້ຖືກໃຊ້ງານແລ້ວ' }, { status: 400 });
     }
 
-    // 2. ສ້າງ Slug ຈາກຊື່ຮ້ານ
-    let slug = storeName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)+/g, '');
+    // 2. ສ້າງ Slug ຈາກຊື່ຮ້ານ (helper ກາງ — ກົງກັບ onboarding)
+    let slug = slugifyStoreName(String(storeName));
     if (!slug) slug = 'store-' + Math.random().toString(36).substring(2, 7);
     
     // Check if slug exists

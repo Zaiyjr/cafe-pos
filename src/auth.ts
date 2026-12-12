@@ -1,13 +1,30 @@
 import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
+import Google from 'next-auth/providers/google';
+import { PrismaAdapter } from '@auth/prisma-adapter';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { authConfig } from '@/auth.config';
 
+// เปิด Google เฉพาะเมื่อตั้งค่า client ไว้จริง เพื่อไม่ให้ deployment เดิมพัง
+const googleProvider =
+  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+    ? [
+        Google({
+          clientId: process.env.GOOGLE_CLIENT_ID,
+          clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+          // Google ยืนยัน email ให้แล้ว จึง link เข้าบัญชีเดิม (tenant เดิม) ได้เมื่ออีเมลตรงกัน
+          allowDangerousEmailAccountLinking: true,
+        }),
+      ]
+    : [];
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
+  adapter: PrismaAdapter(prisma),
   session: { strategy: 'jwt' },
   providers: [
+    ...googleProvider,
     Credentials({
       credentials: {
         email: { label: 'Email', type: 'email' },
@@ -34,6 +51,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
         
         if (!user) return null;
+
+        // บัญชี Google-only ไม่มีรหัสผ่าน — login แบบฟอร์มใช้ไม่ได้
+        if (!user.password) return null;
 
         const valid = await bcrypt.compare(
           String(credentials.password),
@@ -63,8 +83,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ],
   callbacks: {
     ...authConfig.callbacks,
+    async signIn({ user, account, profile }) {
+      if (account?.provider !== 'google') return true;
+
+      // Google ที่ไม่ยืนยันอีเมล (email_verified=false) ไม่อนุญาต
+      const googleProfile = profile as { email_verified?: boolean } | undefined;
+      if (googleProfile && googleProfile.email_verified === false) return false;
+
+      const email = user.email?.trim().toLowerCase();
+      if (!email) return false;
+
+      const existing = await prisma.user.findUnique({
+        where: { email },
+        include: { tenant: true },
+      });
+
+      // Tenant ปิดใช้งานแล้วห้ามเข้า (ทั้งรายเก่าและรายที่ link ใหม่)
+      if (existing?.tenantId && (!existing.tenant || !existing.tenant.isActive)) return false;
+
+      // ยังไม่มีร้านและไม่ใช่ super-admin → ไป onboarding ตั้งชื่อร้านก่อน
+      if (!existing?.tenantId && !existing?.isSuperAdmin) return '/onboarding';
+
+      return true;
+    },
     // session callback ໃຊ້ຮ່ວມຈາກ authConfig (middleware เห็น claims เดียวกัน)
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id;
         token.tenantId = user.tenantId;
@@ -74,14 +117,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         token.role = user.role;
         token.permissions = user.permissions;
         token.isSuperAdmin = user.isSuperAdmin;
-        token.claimsCheckedAt = Date.now();
-        return token;
+        // Google user จาก adapter ยังไม่มี tenant claims — บังคับโหลดจาก DB ในรอบ revalidate
+        token.claimsCheckedAt = user.tenantId ? Date.now() : 0;
+        if (user.tenantId) return token;
       }
 
       // Revalidate claims ຈາກ DB ເປັນຊ່ວງ (60s) ເພື່ອໃຫ້ການປິດ tenant / ຖອນສິດ /
       // ຍ້າຍ tenant ມີຜົນໂດຍບໍ່ຕ້ອງລໍຖ້າ re-login ຫຼື token ໝົດອາຍຸ
       const lastCheckedAt = typeof token.claimsCheckedAt === 'number' ? token.claimsCheckedAt : 0;
-      if (token.id && Date.now() - lastCheckedAt > 60_000) {
+      if (token.id && (trigger === 'update' || Date.now() - lastCheckedAt > 60_000)) {
         token.claimsCheckedAt = Date.now();
         const dbUser = await prisma.user.findUnique({
           where: { id: String(token.id) },
