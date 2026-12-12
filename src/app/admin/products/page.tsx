@@ -2,6 +2,7 @@
 
 import { useProduct } from "./hooks/useProduct";
 import { useSession } from 'next-auth/react';
+import { Button, Input, Modal } from '@/components/ui';
 
 export default function AdminProductsPage() {
   const {
@@ -14,6 +15,9 @@ export default function AdminProductsPage() {
     handleSaveProduct,
     setEditForm,
     handleDeleteProduct,
+    pendingDeleteId,
+    confirmDeleteProduct,
+    cancelDeleteProduct,
   } = useProduct();
 
   const { data: session } = useSession();
@@ -145,7 +149,7 @@ export default function AdminProductsPage() {
               label="👑 ຊື່ເມນູສິນຄ້າ"
               placeholder="ຕົວຢ່າງ: ອາເມຣິກາໂນ້ເຢັນ"
               value={form.name}
-              onChange={form.setName}
+              onChange={(e) => form.setName(e.target.value)}
             />
             
             <Input
@@ -153,7 +157,7 @@ export default function AdminProductsPage() {
               type="number"
               placeholder="0"
               value={form.price}
-              onChange={form.setPrice}
+              onChange={(e) => form.setPrice(e.target.value)}
             />
 
             {/* ສ່ວນເລືອກປະເພດ */}
@@ -303,25 +307,27 @@ export default function AdminProductsPage() {
           </div>
         </div>
 
+        <Modal
+          open={pendingDeleteId !== null}
+          onClose={cancelDeleteProduct}
+          title="ຢືນຢັນການລຶບສິນຄ້າ"
+          size="sm"
+          footer={(
+            <>
+              <Button variant="secondary" onClick={cancelDeleteProduct}>
+                ຍົກເລີກ
+              </Button>
+              <Button variant="danger" onClick={confirmDeleteProduct}>
+                ລຶບສິນຄ້າ
+              </Button>
+            </>
+          )}
+        >
+          <p className="text-body-sm text-ink-secondary">
+            ທ່ານຕ້ອງການລຶບສິນຄ້ານີ້ແທ້ບໍ່? ການກະທຳນີ້ບໍ່ສາມາດຍົກເລີກໄດ້
+          </p>
+        </Modal>
       </div>
-    </div>
-  );
-}
-
-// ປັບປຸງ Reusable Input Component ໃຫ້ຫຼູຫຼາ ແລະ ເປັນ Responsive
-function Input({ label, value, onChange, type = "text", placeholder }: any) {
-  return (
-    <div>
-      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-        {label}
-      </label>
-      <input
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm font-bold transition-all placeholder:text-slate-300"
-      />
     </div>
   );
 }

@@ -125,13 +125,22 @@ export function useProduct() {
     },
   });
 
-  const handleDeleteProduct = async (id: string) => {
-    if (!confirm('ຢືນຢັນການລົບ?')) return;
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+
+  // ปุ่มลบในตารางเรียกตัวนี้ — เปิด Modal ยืนยัน (ไม่มี confirm() native แล้ว)
+  const handleDeleteProduct = (id: string) => setPendingDeleteId(id);
+
+  const cancelDeleteProduct = () => setPendingDeleteId(null);
+
+  const confirmDeleteProduct = async () => {
+    if (!pendingDeleteId) return;
     try {
-      await deleteProductMutation.mutateAsync(id);
+      await deleteProductMutation.mutateAsync(pendingDeleteId);
       showToast('ລົບສຳເລັດ!', 'success');
     } catch {
       showToast('ເກີດຂໍ້ຜິດພາດ', 'error');
+    } finally {
+      setPendingDeleteId(null);
     }
   };
 
@@ -173,6 +182,6 @@ export function useProduct() {
       isOpen: isCategoryModalOpen, setIsOpen: setIsCategoryModalOpen, 
       name: newCategoryName, setName: setNewCategoryName, handleCreate: handleCreateCategoryQuick
     },
-    handleSaveProduct, setEditForm, handleDeleteProduct,
+    handleSaveProduct, setEditForm, handleDeleteProduct, pendingDeleteId, confirmDeleteProduct, cancelDeleteProduct,
   };
 }
