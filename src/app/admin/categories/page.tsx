@@ -4,8 +4,7 @@ import { useCategory } from './hooks/useCategory';
 import { useSession } from 'next-auth/react';
 
 export default function AdminCategoriesPage() {
-  // 🚀 ດຶງ toast ທີ່ເຮົາເພີ່ມໄວ້ໃນ useCategory() ອອກມາໃຊ້ງານ
-  const { categories, newCategoryName, setNewCategoryName, isLoading, handleCreateCategory, toast } = useCategory();
+  const { categories, newCategoryName, setNewCategoryName, isLoading, handleCreateCategory } = useCategory();
   const { data: session } = useSession();
   const canCreateCategory =
     !!session?.user?.isSuperAdmin || (session?.user?.permissions || []).includes('CREATE_PRODUCT');
@@ -13,23 +12,6 @@ export default function AdminCategoriesPage() {
   return (
     <div className="p-6 bg-gray-50 min-h-screen font-sans relative">
       
-      {/* 🚀 1. ກ່ອງ Custom Toast Alert (Tailwind CSS) ຈະລອຍຢູ່ມຸມຂວາເທິງ */}
-      {toast && (
-        <div className="fixed top-5 right-5 z-50 flex flex-col gap-2 max-w-sm animate-fade-in">
-          {toast.type === 'success' ? (
-            <div className="bg-emerald-500 text-white px-5 py-3.5 rounded-2xl flex items-center gap-2 shadow-xl font-semibold text-sm border border-emerald-400">
-              <span className="text-lg">✅</span> 
-              <span>{toast.message}</span>
-            </div>
-          ) : (
-            <div className="bg-rose-500 text-white px-5 py-3.5 rounded-2xl flex items-center gap-2 shadow-xl font-semibold text-sm border border-rose-400">
-              <span className="text-lg">❌</span> 
-              <span>{toast.message}</span>
-            </div>
-          )}
-        </div>
-      )}
-
       <h1 className="text-3xl font-bold text-gray-800 mb-6">🗂️ ຈັດການປະເພດສິນຄ້າ (Categories)</h1>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

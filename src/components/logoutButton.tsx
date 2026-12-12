@@ -3,6 +3,7 @@
 import { signOut } from 'next-auth/react';
 import { LogOut, Loader2 } from 'lucide-react';
 import { useState } from 'react';
+import { useCartStore } from '@/store/useCartStore';
 
 interface LogoutButtonProps {
   className?: string;
@@ -14,6 +15,8 @@ export function LogoutButton({ className = '', showLabel = true }: LogoutButtonP
 
   const handleLogout = async () => {
     setIsLoading(true);
+    // ล้างตะกร้าในหน่วยความจำทันที (ของที่บันทึกไว้โหลดคืนเฉพาะตอนเข้าด้วยบัญชี/ร้านเดิม)
+    useCartStore.getState().clearScope();
     await signOut({ callbackUrl: '/login' });
   };
 

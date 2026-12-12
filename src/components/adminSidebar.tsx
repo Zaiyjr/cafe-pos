@@ -7,13 +7,11 @@ import { LogoutButton } from '@/components/logoutButton';
 
 import { useSession } from 'next-auth/react';
 
-// 🚀 ເພີ່ມ Interface Props ເພື່ອຮັບຄ່າການເປີດ/ປິດ ຈາກໜ້າຫຼັກ (Admin Page)
-interface SidebarProps {
-  isOpen: boolean;
-  onClose: () => void;
-}
+import { useUiStore } from '@/store/useUiStore';
 
-export function AdminSidebar({ isOpen, onClose }: SidebarProps) {
+export function AdminSidebar() {
+  const isOpen = useUiStore((state) => state.sidebarOpen);
+  const onClose = useUiStore((state) => state.closeSidebar);
   const pathname = usePathname(); // 🚀 ໃຊ້ກວດສອບວ່າຕອນນີ້ຢູ່ Page ໃດ
   const { data: session } = useSession(); // 🚀 ດຶງຂໍ້ມູນ Tenant ມາສະແດງ
 
