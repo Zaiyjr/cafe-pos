@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, queryKeys, type Product, type Category } from '@/lib/api';
+import { useToastStore } from '@/store/useToastStore';
 
 export function useProduct() {
   const queryClient = useQueryClient();
@@ -32,12 +33,8 @@ export function useProduct() {
 
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-
-  const showToast = (message: string, type: 'success' | 'error') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  };
+  const pushToast = useToastStore((state) => state.push);
+  const showToast = (message: string, type: 'success' | 'error') => pushToast(message, type);
 
   // โหลดข้อมูลผ่าน TanStack Query ด้านบน — mutations invalidate ให้เองเมื่อสำเร็จ
 
@@ -166,7 +163,7 @@ export function useProduct() {
   };
 
   return {
-    products, categories, isLoading, toast, editingId,
+    products, categories, isLoading, editingId,
     form: { 
       name, setName, price, setPrice, categoryId, setCategoryId, description, setDescription,
       imageType, setImageType, imageUrl, setImageUrl, imageBase64, setImageBase64, 

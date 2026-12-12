@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
 import { useCartStore } from "@/store/useCartStore";
+import { useToastStore } from "@/store/useToastStore";
+import { useUiStore } from "@/store/useUiStore";
 import { api, queryKeys, type Product, type Category } from "@/lib/api";
 
 export function usePos() {
@@ -18,15 +21,23 @@ export function usePos() {
   const products = productsQuery.data ?? [];
   const categories = categoriesQuery.data ?? [];
   const isLoading = productsQuery.isLoading || categoriesQuery.isLoading;
-  // 🚀 ເພີ່ມ States ສຳລັບຄວບຄຸມ Modal ການຊຳລະເງິນ
-  const [isCheckoutModalOpen, setIsCheckoutModalOpen] =
-    useState<boolean>(false);
-  const [checkoutStatus, setCheckoutStatus] = useState<
-    "idle" | "scanning" | "success" | "error"
-  >("idle");
-  // ດຶງ Functions ມາຈາກ Zustand Store ທີ່ເຮົາສ້າງໄວ້
-  const { cart, addToCart, updateQuantity, getTotalPrice, clearCart } =
+  // Modal ชำระเงินย้ายไป UI store กลาง (sidebar/checkout ใช้ร่วมกัน)
+  const isCheckoutModalOpen = useUiStore((state) => state.checkoutOpen);
+  const checkoutStatus = useUiStore((state) => state.checkoutStatus);
+  const setIsCheckoutModalOpen = useUiStore((state) => state.setCheckoutOpen);
+  const setCheckoutStatus = useUiStore((state) => state.setCheckoutStatus);
+  const pushToast = useToastStore((state) => state.push);
+  const { cart, addToCart, updateQuantity, getTotalPrice, clearCart, setScope } =
     useCartStore();
+
+  // ผูกตะกร้ากับร้าน+ผู้ใช้ปัจจุบันเสมอ (เปลี่ยนบัญชี/ร้าน = โหลดตะกร้าของขอบเขตนั้นแทน)
+  const { data: session } = useSession();
+  const cartScopeKey = session?.user
+    ? `${session.user.tenantId ?? "super"}:${session.user.id}`
+    : null;
+  useEffect(() => {
+    setScope(cartScopeKey);
+  }, [cartScopeKey, setScope]);
 
   // Products/Categories โหลดผ่าน TanStack Query ด้านบนแล้ว
 
@@ -76,11 +87,11 @@ export function usePos() {
 
     try {
       await submitOrderMutation.mutateAsync();
-      alert("🎉 ບັນທຶກອໍເດີ້ ແລະ ອອກໃບບິນສຳເລັດ!");
+      pushToast("ບັນທຶກອໍເດີ້ ແລະ ອອກໃບບິນສຳເລັດ!", "success");
       clearCart(); // ລ້າງຕະກ້າເມື່ອຈ່າຍເງິນແລ້ວ
     } catch (error) {
       console.error("Checkout error:", error);
-      alert("❌ ມີຂໍ້ຜິດພາດໃນການຊຳລະເງິນ");
+      pushToast("ມີຂໍ້ຜິດພາດໃນການຊຳລະເງິນ", "error");
     }
   };
 

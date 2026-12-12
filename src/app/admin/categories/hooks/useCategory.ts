@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, queryKeys, type Category } from '@/lib/api';
+import { useToastStore } from '@/store/useToastStore';
 
 export function useCategory() {
   const queryClient = useQueryClient();
@@ -14,13 +15,8 @@ export function useCategory() {
   const isLoading = categoriesQuery.isLoading;
   const [newCategoryName, setNewCategoryName] = useState('');
 
-  // 🚀 ເພີ່ມ State ສຳລັບ Custom Toast Alert
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-
-  const showToast = (message: string, type: 'success' | 'error') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
-  };
+  const pushToast = useToastStore((state) => state.push);
+  const showToast = (message: string, type: 'success' | 'error') => pushToast(message, type);
 
   // โหลดหมวดหมู่ผ่าน TanStack Query ด้านบนแล้ว — fetchCategories เก็บไว้ให้ผู้เรียกเดิม (สั่ง invalidate แทน)
 
@@ -61,7 +57,6 @@ export function useCategory() {
     newCategoryName,
     setNewCategoryName,
     isLoading,
-    toast, // 🚀 ສົ່ງ Toast ອອກໄປໃຫ້ໜ້າ UI render
     handleCreateCategory,
     fetchCategories
   };

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useUiStore } from '@/store/useUiStore';
 import { useSession } from 'next-auth/react';
 import { AdminSidebar } from '@/components/adminSidebar'; // 🚀 ປ່ຽນ Path ໃຫ້ກົງກັບໂຟນເດີຂອງເຈົ້າ
 import { Menu } from 'lucide-react';
@@ -10,15 +10,14 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // 🚀 State ສຳລັບຄວບຄຸມການ ເປີດ/ປິດ Sidebar ໃນມືຖື
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const setSidebarOpen = useUiStore((state) => state.setSidebarOpen);
   const { data: session } = useSession();
 
   return (
     <div className="min-h-screen bg-slate-50/50 flex flex-col lg:flex-row text-slate-800 antialiased">
       
       {/* 1. SIDEBAR component: ສົ່ງ State ແລະ Function ໄປຄວບຄຸມ */}
-      <AdminSidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <AdminSidebar />
 
       {/* 2. MAIN CONTENT AREA */}
       {/* 💡 lg:pl-64 ແມ່ນການຍັບເນື້ອຫາໄປທາງຂວາເພື່ອຈອງບ່ອນໃຫ້ Sidebar ໃນຈໍຄອມ */}

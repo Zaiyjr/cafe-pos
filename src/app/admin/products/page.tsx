@@ -8,7 +8,6 @@ export default function AdminProductsPage() {
     products,
     categories,
     isLoading,
-    toast,
     editingId,
     form,
     categoryModal,
@@ -30,18 +29,7 @@ export default function AdminProductsPage() {
   return (
     <div className="p-4 md:p-8 bg-slate-50/50 min-h-screen font-sans text-slate-800 antialiased relative w-full max-w-[1600px] mx-auto space-y-6 md:space-y-8">
       
-      {/* Toast Alert ແບບມີແອນິເມຊັນຫຼູຫຼາ */}
-      {toast && (
-        <div
-          className={`fixed top-6 right-6 z-50 px-5 py-3.5 rounded-2xl shadow-xl shadow-slate-200/50 text-white font-semibold text-sm flex items-center gap-3 animate-fade-in backdrop-blur-md ${
-            toast.type === "success" ? "bg-emerald-500" : "bg-rose-500"
-          }`}
-        >
-          <span className="text-base">{toast.type === "success" ? "✨" : "⚠️"}</span>
-          {toast.message}
-        </div>
-      )}
-
+      {/* Toast แสดงผ่าน ToastViewport กลางใน Providers แล้ว */}
       {/* Header Section */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
