@@ -4,6 +4,7 @@ import { useState, Suspense } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Coffee, Store, Loader2 } from 'lucide-react';
+import { GoogleButton, GoogleDivider } from '@/components/googleButton';
 
 function LoginForm() {
   const router = useRouter();
@@ -12,7 +13,18 @@ function LoginForm() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => {
+    switch (searchParams.get('error')) {
+      case 'AccessDenied':
+        return 'ການເຂົ້າສູ່ລະບົບຖືກປະຕິເສດ (ບັນຊີ Google ບໍ່ສາມາດໃຊ້ງານໄດ້ ຫຼື ຮ້ານຖືກປິດໃຊ້ງານ)';
+      case 'OAuthAccountNotLinked':
+        return 'ອີເມວນີ້ມີບັນຊີຢູ່ແລ້ວ — ກະລຸນາເຂົ້າສູ່ລະບົບດ້ວຍລະຫັດຜ່ານ ຫຼື ໃຊ້ອີເມວ Google ອື່ນ';
+      case 'Configuration':
+        return 'ລະບົບຍັງບໍ່ໄດ້ຕັ້ງຄ່າ Google sign-in';
+      default:
+        return '';
+    }
+  });
   const [isLoading, setIsLoading] = useState(false);
 
   const handleLogin = async (loginEmail: string, loginPassword: string) => {
@@ -106,6 +118,9 @@ function LoginForm() {
             ເຂົ້າສູ່ລະບົບ
           </button>
         </form>
+
+        <GoogleDivider />
+        <GoogleButton callbackUrl={callbackUrl} />
 
         <div className="mt-8">
           <div className="flex items-center gap-3 mb-4">
