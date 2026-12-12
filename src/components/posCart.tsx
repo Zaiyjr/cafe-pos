@@ -51,6 +51,7 @@ export function PosCart({ cart, updateQuantity, getTotalPrice, onCheckout }: any
           <span>ລວມທັງໝົດ:</span>
           <span>{getTotalPrice().toLocaleString()} ກີບ</span>
         </div>
+        {onCheckout ? (
         <button 
           onClick={onCheckout}
           disabled={cart.length === 0}
@@ -58,6 +59,9 @@ export function PosCart({ cart, updateQuantity, getTotalPrice, onCheckout }: any
         >
           ຊຳລະເງິນ ({cart.length} ລາຍການ)
         </button>
+        ) : (
+          <p className="text-center text-sm font-bold text-gray-400 py-2">ບໍ່ມີສິດສ້າງອໍເດີ້</p>
+        )}
       </div>
     </div>
   );

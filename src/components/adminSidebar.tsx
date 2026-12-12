@@ -17,11 +17,17 @@ export function AdminSidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname(); // 🚀 ໃຊ້ກວດສອບວ່າຕອນນີ້ຢູ່ Page ໃດ
   const { data: session } = useSession(); // 🚀 ດຶງຂໍ້ມູນ Tenant ມາສະແດງ
 
+  const permissions = session?.user?.permissions || [];
+  const isSuperAdmin = !!session?.user?.isSuperAdmin;
+  const hasPermission = (permission: string) => isSuperAdmin || permissions.includes(permission);
+  // Session ຍັງໂຫຼດບໍ່ເສັດໃຫ້ສະແດງທັງໝົດກ່ອນ (API ຍັງບລັອກຈິງຢູ່ດີຖ້າບໍ່ມີສິດ)
+  const showAll = !session?.user;
+
   const menuItems = [
-    { href: '/admin', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-    { href: '/admin/products', label: 'ຈັດການເມນູ', icon: <Package size={20} /> },
-    { href: '/admin/categories', label: 'ປະເພດສິນຄ້າ', icon: <LayoutDashboard size={20} /> }, // Add Categories link
-  ];
+    { href: '/admin', label: 'Dashboard', icon: <LayoutDashboard size={20} />, visible: showAll || hasPermission('VIEW_SALES') },
+    { href: '/admin/products', label: 'ຈັດການເມນູ', icon: <Package size={20} />, visible: showAll || hasPermission('CREATE_PRODUCT') || hasPermission('EDIT_PRODUCT') || hasPermission('DELETE_PRODUCT') },
+    { href: '/admin/categories', label: 'ປະເພດສິນຄ້າ', icon: <LayoutDashboard size={20} />, visible: showAll || hasPermission('CREATE_PRODUCT') },
+  ].filter((item) => item.visible);
 
   return (
     <>

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireTenantId, categoryBelongsToTenant } from '@/lib/tenant';
+import { requireTenantId, requirePermission, PERMISSIONS, categoryBelongsToTenant, forbiddenResponse } from '@/lib/tenant';
 
 export async function GET() {
   try {
@@ -27,7 +27,7 @@ export async function GET() {
 // 2. POST: ເພີ່ມສິນຄ້າໃໝ່
 export async function POST(req: Request) {
   try {
-    const { tenantId } = await requireTenantId();
+    const { tenantId } = await requirePermission(PERMISSIONS.CREATE_PRODUCT);
 
     const body = await req.json();
     const { name, price, categoryId, description, image } = body;
@@ -56,6 +56,9 @@ export async function POST(req: Request) {
   } catch (error: any) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
       return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
+    }
+    if (error.message === 'FORBIDDEN') {
+      return forbiddenResponse();
     }
     console.error('CREATE_PRODUCT_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດເພີ່ມສິນຄ້າໄດ້' }, { status: 500 });

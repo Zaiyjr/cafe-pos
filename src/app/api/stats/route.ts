@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireTenantId } from '@/lib/tenant';
+import { requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
 import { 
   startOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, 
   startOfYear, endOfYear, eachDayOfInterval, eachMonthOfInterval, format 
@@ -8,7 +8,7 @@ import {
 
 export async function GET(request: Request) {
   try {
-    const { tenantId } = await requireTenantId();
+    const { tenantId } = await requirePermission(PERMISSIONS.VIEW_SALES);
 
     const { searchParams } = new URL(request.url);
     const period = searchParams.get('period') || 'weekly'; 
@@ -163,6 +163,9 @@ export async function GET(request: Request) {
   } catch (error: any) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
       return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
+    }
+    if (error.message === 'FORBIDDEN') {
+      return forbiddenResponse();
     }
     console.error(error);
     return NextResponse.json({ error: 'Failed to fetch stats' }, { status: 500 });

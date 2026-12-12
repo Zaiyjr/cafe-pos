@@ -39,5 +39,7 @@ declare module 'next-auth/jwt' {
     role?: string | null;
     permissions?: string[];
     isSuperAdmin?: boolean;
+    /** ເວລາກວດ claims ຈາກ DB ຫຼ້າສຸດ (jwt revalidation) */
+    claimsCheckedAt?: number;
   }
 }
