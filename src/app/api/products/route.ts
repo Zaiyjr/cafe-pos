@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireTenantId } from '@/lib/tenant';
+import { requireTenantId, categoryBelongsToTenant } from '@/lib/tenant';
 
 export async function GET() {
   try {
@@ -34,6 +34,11 @@ export async function POST(req: Request) {
 
     if (!name || !price || !categoryId) {
       return NextResponse.json({ error: 'ກະລຸນາປ້ອນຂໍ້ມູນໃຫ້ຄົບຖ້ວນ' }, { status: 400 });
+    }
+
+    // ຫ້າມອ້າງ category ຂອງຮ້ານອື່ນ (cross-tenant FK injection)
+    if (!(await categoryBelongsToTenant(tenantId, categoryId))) {
+      return NextResponse.json({ error: 'ໝວດສິນຄ້າບໍ່ຖືກຕ້ອງ' }, { status: 400 });
     }
 
     const newProduct = await prisma.product.create({

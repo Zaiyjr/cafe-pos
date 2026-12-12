@@ -2,6 +2,7 @@
 // 🔒 Tenant Context Helpers สำหรับ SaaS Multi-Tenant
 import { auth } from '@/auth';
 import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
 
 export interface TenantContext {
   tenantId: string;
@@ -48,6 +49,22 @@ export async function requireTenantId(): Promise<TenantContext> {
     throw new Error('NO_TENANT');
   }
   return ctx;
+}
+
+/**
+ * ກວດວ່າ category ເປັນເຄື່ອງຂອງ tenant ນີ້ແທ້ຫຼືບໍ່
+ * ໃຊ້ກັນ cross-tenant FK injection: ຫ້າມສ້າງ/ແກ້ໄຂສິນຄ້າໃຫ້ອ້າງ category ຂອງຮ້ານອື່ນ
+ */
+export async function categoryBelongsToTenant(
+  tenantId: string,
+  categoryId: string,
+): Promise<boolean> {
+  if (!tenantId || !categoryId) return false;
+  const category = await prisma.category.findFirst({
+    where: { id: categoryId, tenantId },
+    select: { id: true },
+  });
+  return category !== null;
 }
 
 /**
