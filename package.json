@@ -17,6 +17,7 @@
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
     "@prisma/client": "^6.19.3",
+    "@tanstack/react-query": "^5.108.7",
     "bcryptjs": "^3.0.3",
     "date-fns": "^4.3.0",
     "jose": "^6.2.3",
