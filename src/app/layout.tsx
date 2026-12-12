@@ -25,7 +25,7 @@ export default function RootLayout({
       lang="lo" // ປ່ຽນເປັນ lo (Lao)
       className={`${notoLaos.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans bg-gray-50 text-zinc-900">
+      <body className="min-h-full flex flex-col font-sans bg-page text-ink">
         <Providers>{children}</Providers>
       </body>
     </html>
