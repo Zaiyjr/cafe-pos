@@ -1,5 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { api, queryKeys } from '@/lib/api';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 interface TopProduct {
@@ -18,14 +20,21 @@ interface RecentOrder {
 
 import { useSession } from 'next-auth/react';
 
+interface StatsResponse {
+  summary: { daily: number; weekly: number; monthly: number; yearly: number };
+  history: { date: string; sales: number }[];
+  topProducts: TopProduct[];
+  recentOrders: RecentOrder[];
+}
+
 export default function AdminDashboardPage() {
   const { data: session } = useSession();
-  const [data, setData] = useState({ 
-    summary: { daily: 0, weekly: 0, monthly: 0, yearly: 0 }, 
+  const EMPTY_STATS: StatsResponse = {
+    summary: { daily: 0, weekly: 0, monthly: 0, yearly: 0 },
     history: [],
-    topProducts: [] as TopProduct[],
-    recentOrders: [] as RecentOrder[]
-  });
+    topProducts: [],
+    recentOrders: [],
+  };
   
   const [filter, setFilter] = useState('weekly'); // ສຳລັບ Filter ກາຟ
   const [historyFilter, setHistoryFilter] = useState('daily'); // ວັນນີ້, ອາທິດນີ້, ເດືອນນີ້, custom_date, custom_month
@@ -34,28 +43,27 @@ export default function AdminDashboardPage() {
   const [customDate, setCustomDate] = useState(''); // ເກັບຄ່າ YYYY-MM-DD
   const [customMonth, setCustomMonth] = useState(''); // ເກັບຄ່າ YYYY-MM
   
-  const [loading, setLoading] = useState(true);
-
-  // 🚀 2. ປັບປຸງ useEffect ໃຫ້ສົ່ງຄ່າ customDate ຫຼື customMonth ໄປທີ່ API ນຳ
-  useEffect(() => {
-    setLoading(true);
-    
-    let url = `/api/stats?period=${filter}&historyPeriod=${historyFilter}`;
-    
-    if (historyFilter === 'custom_date' && customDate) {
-      url += `&selectedDate=${customDate}`;
-    } else if (historyFilter === 'custom_month' && customMonth) {
-      url += `&selectedMonth=${customMonth}`;
-    }
-
-    fetch(url)
-      .then(res => res.json())
-      .then(res => {
-        setData(res);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, [filter, historyFilter, customDate, customMonth]); // 🚀 ໃຫ້ຕື່ມ customDate, customMonth ເຂົ້າບ່ອນນີ້ເພື່ອໃຫ້ມັນໂຫຼດໃໝ່ທັນທີເວລາປ່ຽນວັນທີ
+  // โหลดสถิติผ่าน TanStack Query — filter ทุกตัวอยู่ใน query key (เปลี่ยนแล้ว refetch อัตโนมัติ)
+  const statsQuery = useQuery({
+    queryKey: queryKeys.stats({
+      period: filter,
+      historyPeriod: historyFilter,
+      selectedDate: historyFilter === 'custom_date' ? customDate : undefined,
+      selectedMonth: historyFilter === 'custom_month' ? customMonth : undefined,
+    }),
+    queryFn: async () => {
+      let url = `/api/stats?period=${filter}&historyPeriod=${historyFilter}`;
+      if (historyFilter === 'custom_date' && customDate) {
+        url += `&selectedDate=${customDate}`;
+      } else if (historyFilter === 'custom_month' && customMonth) {
+        url += `&selectedMonth=${customMonth}`;
+      }
+      return api.get<StatsResponse>(url);
+    },
+    retry: false,
+  });
+  const data = statsQuery.data ?? EMPTY_STATS;
+  const loading = statsQuery.isLoading;
 
   const cardLabels: { [key: string]: string } = {
     daily: 'ຍອດຂາຍມື້ນີ້',
