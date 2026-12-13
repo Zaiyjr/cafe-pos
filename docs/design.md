@@ -104,12 +104,12 @@ Primitive scales (ນິຍາມສະເພາະໃນ globals.css): coffee 5
 4. ຫ້າມປຸ່ມ POS ຕ່ຳກວ່າ 44px ແລະຂໍ້ຄວາມສີຂາວບົນພື້ນທີ່ contrast ບໍ່ຜ່ານ AA ຕາມຕາຕະລາງຂ້າງເທິງ.
 5. ຈຸດໃດບໍ່ມີ token ຮອງຮັບ ໃຫ້ເພີ່ມໃນ globals.css + ອັບເດດເອກະສານນີ້ໃນ PR ດຽວກັນ ຫ້າມ hardcode ຊົ່ວຄາວ.
 
-## 6. ໜີ້ລະບົບເກົ່າ (Legacy debt)
+## 6. ການກວດຫ້າມຫຼຸດ Scope (Guardrails) — ເຄລຍໜີ້ເກົ່າໝົດແລ້ວ (PR11)
 
-- ສີ palette ເກົ່າ (slate/gray/blue) ກະຈ່າຍປະມານ 180 ຈຸດ ຈະຍ້າຍເປັນ semantic ເທື່ອລະໜ້າໃນ PR redesign POS/Admin/Auth.
-- ຕົວເລກ text-[11px]/[10px]/[9px] ປະມານ 18 ຈຸດ ຈະຍົກເປັນ caption 12px ເມື່ອ migrate ໜ້ານັ້ນ.
-- hex ໃນກຣາຟ Dashboard (admin/page.tsx) ຈະຍ້າຍເປັນ CSS var ໃນເວລາ redesign Admin.
-- ການກວດຫ້າມ hardcode ອັດຕະໂນມັດ (script/CI) ແມ່ນ PR ສຸດທ້າຍຂອງຊຸດນີ້ (guardrails) ກ່ອນນັ້ນໃຊ້ລາຍການກວດດ້ວຍມືໃນ PR.
+- ໜີ້ລະບົບເກົ່າທັງໝົດ (palette ເກົ່າ/ຕົວນ້ອຍກວ່າ 12px/hex ໃນກຣາຟ) ຖືກເຄລຍໃນລະຫວ່າງ PR redesign POS/Admin/Auth ແລ້ວ — ທົ່ວ `src/` เหลือ 0 ລາຍການ (ກວດດ້ວຍ script ຂ້າງລຸ່ມ).
+- `npm run check:design` (scripts/check-design-guardrails.mjs) ກວດ 6 ກົດ: hex ໂດຍກົງ, palette ເກົ່າ, ຕົວອັກສອນຕ່ຳກວ່າ 12px, font-black/extrabold, rounded-3xl, shadow arbitrary — ຂໍ້ຍົກເວັ້ນດຽວແມ່ນ globals.css (ນິຍາມ tokens) ແລະ SVG ໂລໂກ້ Google.
+- CI: workflow `.github/workflows/design-guardrails.yml` ຮັນ script ດຽວກັນນີ້ທຸກ push/PR ເຂົ້າ develop ບໍ່ມີໃຜ merge ຖ້າ guardrail ຟ້ອງ.
+- ກ່ອນ commit ງານ UI ໃຫ້ຮັນ `npm run check:design` ເສີຍກ່ອນ — ງ່າຍກວ່າລໍຖ້າ CI.
 
 ## 7. ADR ທີ່ກ່ຽວຂ້ອງ
 

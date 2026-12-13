@@ -13,7 +13,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <div className='flex min-h-screen flex-col bg-page text-ink antialiased lg:flex-row'>
       <AdminSidebar />
       <div className='flex min-w-0 w-full flex-1 flex-col lg:pl-64'>
-        <header className='sticky top-0 z-40 flex items-center justify-between bg-coffee-950 px-5 py-4 text-ink-inverse shadow-card lg:hidden'>
+        <header className='sticky top-0 z-40 flex items-center justify-between bg-surface-inverse px-5 py-4 text-ink-inverse shadow-card lg:hidden'>
           <span className='truncate text-lg font-bold tracking-tight'>
             {session?.user?.tenantName || 'Cafe POS Admin'}
           </span>

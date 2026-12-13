@@ -35,7 +35,7 @@ export function AdminSidebar() {
         />
       )}
 
-      <aside className={`fixed top-0 left-0 z-50 flex h-screen w-64 flex-col bg-coffee-950 p-6 text-ink-inverse shadow-modal transition-transform duration-300 ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
+      <aside className={`fixed top-0 left-0 z-50 flex h-screen w-64 flex-col bg-surface-inverse p-6 text-ink-inverse shadow-modal transition-transform duration-300 ${isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}>
         <div className='mb-8 flex items-center justify-between px-1'>
           <div className='flex min-w-0 items-center gap-3'>
             <span className='inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand text-ink-inverse'>

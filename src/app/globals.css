@@ -108,6 +108,7 @@
   --color-surface: var(--color-paper);
   --color-surface-muted: var(--color-coffee-100);
   --color-surface-hover: var(--color-neutral-100);
+  --color-surface-inverse: var(--color-coffee-950);
 
   --color-ink: var(--color-neutral-900);
   --color-ink-secondary: var(--color-neutral-700);
