@@ -2,6 +2,8 @@
 
 import { useCategory } from './hooks/useCategory';
 import { useSession } from 'next-auth/react';
+import { Tags } from 'lucide-react';
+import { Badge, Button, Card, EmptyState, Input, Table, TableWrap, TBody, TD, THead, TH, TR } from '@/components/ui';
 
 export default function AdminCategoriesPage() {
   const { categories, newCategoryName, setNewCategoryName, isLoading, handleCreateCategory } = useCategory();
@@ -10,65 +12,69 @@ export default function AdminCategoriesPage() {
     !!session?.user?.isSuperAdmin || (session?.user?.permissions || []).includes('CREATE_PRODUCT');
 
   return (
-    <div className="p-6 bg-gray-50 min-h-screen font-sans relative">
-      
-      <h1 className="text-3xl font-bold text-gray-800 mb-6">🗂️ ຈັດການປະເພດສິນຄ້າ (Categories)</h1>
+    <div className='mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-8'>
+      <div className='flex items-center gap-3'>
+        <span className='inline-flex h-12 w-12 items-center justify-center rounded-lg bg-brand-subtle text-brand-ink'>
+          <Tags size={24} />
+        </span>
+        <div>
+          <h1 className='text-2xl font-bold tracking-tight text-ink'>ຈັດການປະເພດສິນຄ້າ</h1>
+          <p className='mt-0.5 text-body-sm text-ink-muted'>ໝວດໝູ່ຂອງເມນູໃນຮ້ານ — ໃຊ້ຈັດລະບຽບໜ້າ POS</p>
+        </div>
+      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* ຝັ່ງຊ້າຍ: ຟອມເພີ່ມປະເພດສິນຄ້າ (ສະເພາະຜູ້ມີສິດຈັດການແຄັດຕາລ໊ອກ) */}
+      <div className='grid grid-cols-1 gap-6 md:grid-cols-3'>
         {canCreateCategory && (
-        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 h-fit">
-          <h2 className="text-lg font-bold text-gray-700 mb-4">ເພີ່ມປະເພດໃໝ່</h2>
-          <form onSubmit={handleCreateCategory} className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">ชື່ປະເພດສິນຄ້າ</label>
-              <input
-                type="text"
+          <Card className='h-fit'>
+            <h2 className='mb-4 text-lg font-bold text-ink'>ເພີ່ມປະເພດໃໝ່</h2>
+            <form onSubmit={handleCreateCategory} className='space-y-4'>
+              <Input
+                label='ຊື່ປະເພດສິນຄ້າ'
                 value={newCategoryName}
                 onChange={(e) => setNewCategoryName(e.target.value)}
-                placeholder="ເຊັ່ນ: ກາເຟຮ້ອນ, ເບເກີຣີ"
-                className="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800"
+                placeholder='ເຊັ່ນ: ກາເຟຮ້ອນ, ເບເກີຣີ'
               />
-            </div>
-            <button
-              type="submit"
-              className="w-full bg-blue-600 text-white py-2 rounded-xl font-semibold hover:bg-blue-700 transition shadow-sm"
-            >
-              ບັນທຶກ
-            </button>
-          </form>
-        </div>
+              <Button type='submit' variant='primary' size='lg' className='w-full'>
+                ບັນທຶກ
+              </Button>
+            </form>
+          </Card>
         )}
 
-        {/* ຝັ່ງຂວາ: ຕາຕະລາງສະແດງຂໍ້ມູນ */}
-        <div className="md:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-200">
-          <h2 className="text-lg font-bold text-gray-700 mb-4">ລາຍການທັງໝົດ ({categories.length})</h2>
-          
+        <Card padded={false} className={canCreateCategory ? 'overflow-hidden md:col-span-2' : 'overflow-hidden md:col-span-3'}>
+          <div className='flex items-center gap-3 border-b border-line px-5 py-4'>
+            <h2 className='text-lg font-bold text-ink'>ລາຍການທັງໝົດ</h2>
+            <Badge tone='brand'>{categories.length}</Badge>
+          </div>
           {isLoading ? (
-            <p className="text-gray-500 text-center py-6">ກຳລັງໂຫຼດ...</p>
+            <p className='px-5 py-10 text-center text-body-sm font-semibold text-ink-muted'>ກຳລັງໂຫຼດ...</p>
           ) : categories.length === 0 ? (
-            <p className="text-gray-400 text-center py-6">ບໍ່ມີຂໍ້ມູນປະເພດສິນຄ້າ</p>
+            <EmptyState
+              icon={<Tags size={26} />}
+              title='ບໍ່ມີປະເພດສິນຄ້າ'
+              description='ເພີ່ມປະເພດໃໝ່ຈາກຟອມດ້ານຊ້າຍເພື່ອຈັດເມນູໃນຮ້ານ'
+            />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b text-gray-500 text-sm">
-                    <th className="pb-3 font-medium w-16"># ລຳດັບ</th>
-                    <th className="pb-3 font-medium">ຊື່ປະເພດ</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y text-gray-700">
+            <TableWrap>
+              <Table>
+                <THead>
+                  <TR>
+                    <TH className='w-20'>#</TH>
+                    <TH>ຊື່ປະເພດ</TH>
+                  </TR>
+                </THead>
+                <TBody>
                   {categories.map((category, index) => (
-                    <tr key={category.id} className="hover:bg-gray-50 transition-colors">
-                      <td className="py-3 text-sm text-gray-400">{index + 1}</td>
-                      <td className="py-3 font-semibold text-gray-800">{category.name}</td>
-                    </tr>
+                    <TR key={category.id}>
+                      <TD className='tabular-nums text-ink-muted'>{index + 1}</TD>
+                      <TD className='font-semibold text-ink'>{category.name}</TD>
+                    </TR>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </TBody>
+              </Table>
+            </TableWrap>
           )}
-        </div>
+        </Card>
       </div>
     </div>
   );
