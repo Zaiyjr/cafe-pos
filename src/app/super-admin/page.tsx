@@ -54,7 +54,7 @@ export default function SuperAdminPage() {
 
   return (
     <div className='min-h-screen bg-page pb-10 font-sans text-ink'>
-      <header className='sticky top-0 z-40 bg-coffee-950 p-5 text-ink-inverse shadow-card'>
+      <header className='sticky top-0 z-40 bg-surface-inverse p-5 text-ink-inverse shadow-card'>
         <div className='mx-auto flex max-w-7xl items-center justify-between'>
           <div className='flex items-center gap-3'>
             <span className='inline-flex h-11 w-11 items-center justify-center rounded-lg bg-brand text-ink-inverse'>

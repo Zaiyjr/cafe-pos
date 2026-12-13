@@ -51,7 +51,7 @@ export function GoogleButton({ callbackUrl = '/', label = 'ເຂົ້າສູ
         setLoading(true);
         void signIn('google', { callbackUrl });
       }}
-      className="flex items-center justify-center gap-3 w-full h-12 px-4 rounded-xl bg-white border border-gray-300 text-gray-800 font-semibold text-sm hover:bg-gray-50 hover:border-gray-400 active:scale-[0.99] transition-all shadow-sm disabled:opacity-60"
+      className="flex w-full items-center justify-center gap-3 rounded-md border border-line-strong bg-surface px-4 h-12 text-body-sm font-semibold text-ink shadow-card transition hover:border-ink-muted hover:bg-surface-hover active:scale-[0.99] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
     >
       {loading ? <Loader2 size={20} className="animate-spin" /> : <GoogleIcon />}
       {label}
@@ -62,9 +62,9 @@ export function GoogleButton({ callbackUrl = '/', label = 'ເຂົ້າສູ
 export function GoogleDivider() {
   return (
     <div className="flex items-center gap-3 my-4">
-      <div className="flex-1 h-px bg-gray-200" />
-      <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">ຫຼື</span>
-      <div className="flex-1 h-px bg-gray-200" />
+      <div className="h-px flex-1 bg-line" />
+      <span className="text-caption font-semibold uppercase tracking-wide text-ink-muted">ຫຼື</span>
+      <div className="h-px flex-1 bg-line" />
     </div>
   );
 }

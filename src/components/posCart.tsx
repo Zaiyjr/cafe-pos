@@ -83,7 +83,7 @@ export function PosCart({ cart, updateQuantity, getTotalPrice, onCheckout }: Pos
       <div className='space-y-4 border-t border-line bg-surface-muted p-5'>
         <div className='flex items-end justify-between'>
           <span className='text-body-sm font-semibold text-ink-secondary'>ລວມທັງໝົດ:</span>
-          <span className='text-2xl font-black tabular-nums text-brand-ink'>{getTotalPrice().toLocaleString()} ກີບ</span>
+          <span className='text-2xl font-bold tabular-nums text-brand-ink'>{getTotalPrice().toLocaleString()} ກີບ</span>
         </div>
         {onCheckout ? (
           <Button variant='primary' size='pos' className='w-full' disabled={cart.length === 0} onClick={onCheckout}>

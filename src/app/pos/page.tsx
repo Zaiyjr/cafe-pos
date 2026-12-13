@@ -193,7 +193,7 @@ export default function PosPage() {
               <span className='block text-caption font-bold uppercase tracking-wide text-brand-ink'>
                 ຍອດເງິນທີ່ຕ້ອງຊຳລະ
               </span>
-              <span className='mt-1 block text-3xl font-black tabular-nums text-brand-ink'>
+              <span className='mt-1 block text-3xl font-bold tabular-nums text-brand-ink'>
                 {getTotalPrice().toLocaleString()} ກີບ
               </span>
             </div>
