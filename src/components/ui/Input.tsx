@@ -37,17 +37,26 @@ export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   hint?: string;
   error?: string;
+  leftIcon?: ReactNode;
 }
 
-export function Input({ label, hint, error, id, className, ...props }: InputProps) {
+export function Input({ label, hint, error, leftIcon, id, className, ...props }: InputProps) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
-  const field = (
+  const input = (
     <input
       id={inputId}
-      className={cx(controlClasses, 'h-11', error && 'border-danger', className)}
+      className={cx(controlClasses, 'h-11', leftIcon ? 'pl-11' : undefined, error && 'border-danger', className)}
       {...props}
     />
+  );
+  const field = leftIcon ? (
+    <div className='relative'>
+      <span className='pointer-events-none absolute left-3.5 top-1/2 flex -translate-y-1/2 text-ink-muted'>{leftIcon}</span>
+      {input}
+    </div>
+  ) : (
+    input
   );
   if (!label && !hint && !error) return field;
   return (
