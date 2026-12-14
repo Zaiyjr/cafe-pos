@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireTenantId, requirePermission, PERMISSIONS, categoryBelongsToTenant, forbiddenResponse } from '@/lib/tenant';
 import { serializeProduct } from '@/lib/products';
-import { roundMoney } from '@/lib/money';
+import { parsePositiveMoney } from '@/lib/money';
 
 export async function GET() {
   try {
@@ -33,9 +33,9 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const { name, price, categoryId, description, image } = body;
-    const parsedPrice = typeof price === 'number' ? price : parseFloat(price);
+    const parsedPrice = parsePositiveMoney(price);
 
-    if (!name || !categoryId || !Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+    if (!name || !categoryId || parsedPrice === null) {
       return NextResponse.json({ error: 'ກະລຸນາປ້ອນຂໍ້ມູນໃຫ້ຄົບຖ້ວນ' }, { status: 400 });
     }
 
@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     const newProduct = await prisma.product.create({
       data: {
         name,
-        price: roundMoney(parsedPrice),
+        price: parsedPrice,
         categoryId,
         description,
         image: image || '/images/default-coffee.png',

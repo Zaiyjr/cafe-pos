@@ -11,7 +11,7 @@ import {
   serializeOrderAmounts,
   serializeOrderListItem,
 } from '@/lib/orders';
-import { roundMoney, toMoneyNumber } from '@/lib/money';
+import { MAX_MONEY_AMOUNT, roundMoney, toMoneyNumber } from '@/lib/money';
 
 const ORDER_STATUSES = ['PENDING', 'COMPLETED', 'CANCELLED'] as const;
 type OrderStatusParam = (typeof ORDER_STATUSES)[number];
@@ -213,10 +213,17 @@ export async function POST(req: Request) {
             ),
           );
 
+          if (!Number.isFinite(totalAmount) || totalAmount > MAX_MONEY_AMOUNT) {
+            throw new Error('AMOUNT_OVERFLOW');
+          }
+
           let cashReceived: number | null = null;
           let changeAmount: number | null = null;
           if (paymentMethod === 'CASH') {
             const received = typeof cashRaw === 'number' ? cashRaw : totalAmount;
+            if (!Number.isFinite(received) || received > MAX_MONEY_AMOUNT) {
+              throw new Error('AMOUNT_OVERFLOW');
+            }
             if (received < totalAmount) {
               throw new Error('INSUFFICIENT_CASH');
             }
@@ -280,6 +287,9 @@ export async function POST(req: Request) {
     }
     if (message === 'INSUFFICIENT_CASH') {
       return NextResponse.json({ error: 'ເງິນສົດທີ່ຮັບມາບໍ່ພຽງພໍ' }, { status: 400 });
+    }
+    if (message === 'AMOUNT_OVERFLOW') {
+      return NextResponse.json({ error: 'ຈຳນວນເງິນເກີນຂອບເຂດທີ່ລະບົບຮອງຮັບ' }, { status: 400 });
     }
     // ສິນຄ້າຖືກລຶບລະຫວ່າງ checkout — ໃຫ້ client ໂຫຼດຕະກ້າໃໝ່
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requirePermission, PERMISSIONS, categoryBelongsToTenant, forbiddenResponse } from '@/lib/tenant';
 import { serializeProduct } from '@/lib/products';
-import { roundMoney } from '@/lib/money';
+import { parsePositiveMoney } from '@/lib/money';
 
 // 1. PUT: ແກ້ໄຂຂໍ້ມູນສິນຄ້າ
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> | { id: string } }) {
@@ -18,8 +18,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     const body = await req.json();
     const { name, price, categoryId, description, image } = body;
-    const parsedPrice = typeof price === 'number' ? price : parseFloat(price);
-    if (!Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+    const parsedPrice = parsePositiveMoney(price);
+    if (parsedPrice === null) {
       return NextResponse.json({ error: 'ລາຄາສິນຄ້າບໍ່ຖືກຕ້ອງ' }, { status: 400 });
     }
 
@@ -33,7 +33,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       where: { id, tenantId }, // ບັງຄັບ tenantId ເພື່ອປ້ອງກັນການແກ້ໄຂຂອງຮ້ານອື່ນ
       data: {
         name,
-        price: roundMoney(parsedPrice),
+        price: parsedPrice,
         categoryId,
         description,
         image,
