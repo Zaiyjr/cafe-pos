@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireTenantId, requirePermission, PERMISSIONS, categoryBelongsToTenant, forbiddenResponse } from '@/lib/tenant';
-import { serializeProduct } from '@/lib/products';
-import { roundMoney } from '@/lib/money';
 
 export async function GET() {
   try {
@@ -16,7 +14,7 @@ export async function GET() {
       },
     });
 
-    return NextResponse.json(products.map(serializeProduct), { status: 200 });
+    return NextResponse.json(products, { status: 200 });
   } catch (error: any) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
       return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
@@ -33,9 +31,8 @@ export async function POST(req: Request) {
 
     const body = await req.json();
     const { name, price, categoryId, description, image } = body;
-    const parsedPrice = typeof price === 'number' ? price : parseFloat(price);
 
-    if (!name || !categoryId || !Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+    if (!name || !price || !categoryId) {
       return NextResponse.json({ error: 'ກະລຸນາປ້ອນຂໍ້ມູນໃຫ້ຄົບຖ້ວນ' }, { status: 400 });
     }
 
@@ -47,7 +44,7 @@ export async function POST(req: Request) {
     const newProduct = await prisma.product.create({
       data: {
         name,
-        price: roundMoney(parsedPrice),
+        price: parseFloat(price),
         categoryId,
         description,
         image: image || '/images/default-coffee.png',
@@ -55,7 +52,7 @@ export async function POST(req: Request) {
       },
     });
 
-    return NextResponse.json(serializeProduct(newProduct), { status: 201 });
+    return NextResponse.json(newProduct, { status: 201 });
   } catch (error: any) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
       return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });

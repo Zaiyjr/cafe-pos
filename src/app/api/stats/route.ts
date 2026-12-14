@@ -17,8 +17,7 @@ import {
   startOfLaoYear,
 } from '@/lib/dates';
 import { resolveOrderItemName } from '@/lib/orderDisplay';
-import { PAYMENT_METHODS } from '@/lib/orders';
-import { roundMoney, toMoneyNumber, toNullableMoneyNumber } from '@/lib/money';
+import { PAYMENT_METHODS, roundMoney } from '@/lib/orders';
 
 const laoDays = ['ອາທິດ', 'ຈັນ', 'ອັງຄານ', 'ພຸດ', 'ພະຫັດ', 'ສຸກ', 'ເສົາ'];
 const laoMonths = [
@@ -102,7 +101,7 @@ export async function GET(request: Request) {
       const row = paymentGroups.find((group) => group.paymentMethod === method);
       return {
         method,
-        amount: roundMoney(toMoneyNumber(row?._sum.finalAmount)),
+        amount: roundMoney(row?._sum.finalAmount ?? 0),
         count: row?._count._all ?? 0,
       };
     });
@@ -110,11 +109,10 @@ export async function GET(request: Request) {
     const salesByDay = new Map<string, number>();
     const salesByMonth = new Map<string, number>();
     for (const order of ordersInRange) {
-      const amount = toMoneyNumber(order.finalAmount);
       const dayKey = laoDateKey(order.createdAt);
-      salesByDay.set(dayKey, (salesByDay.get(dayKey) ?? 0) + amount);
+      salesByDay.set(dayKey, (salesByDay.get(dayKey) ?? 0) + order.finalAmount);
       const monthKey = laoMonthKey(order.createdAt);
-      salesByMonth.set(monthKey, (salesByMonth.get(monthKey) ?? 0) + amount);
+      salesByMonth.set(monthKey, (salesByMonth.get(monthKey) ?? 0) + order.finalAmount);
     }
 
     let history: { date: string; sales: number }[];
@@ -167,7 +165,7 @@ export async function GET(request: Request) {
       const existing = productMap.get(key) ?? { key, name, category, quantity: 0, revenue: 0 };
       if (item.product?.name) existing.name = item.product.name;
       existing.quantity += item.quantity;
-      existing.revenue += toMoneyNumber(item.price) * item.quantity;
+      existing.revenue += item.price * item.quantity;
       productMap.set(key, existing);
     }
 
@@ -240,9 +238,9 @@ export async function GET(request: Request) {
         orderNumber: order.orderNumber,
         status: order.status,
         paymentMethod: order.paymentMethod,
-        finalAmount: roundMoney(toMoneyNumber(order.finalAmount)),
-        cashReceived: toNullableMoneyNumber(order.cashReceived),
-        changeAmount: toNullableMoneyNumber(order.changeAmount),
+        finalAmount: roundMoney(order.finalAmount),
+        cashReceived: order.cashReceived,
+        changeAmount: order.changeAmount,
         createdAt: order.createdAt,
         voidReason: order.voidReason,
         cashierName: order.user?.name ?? null,
@@ -250,20 +248,20 @@ export async function GET(request: Request) {
         items: order.items.map((item) => ({
           productName: resolveOrderItemName(item, 'ບໍ່ມີຊື່ເມນູ'),
           quantity: item.quantity,
-          price: toMoneyNumber(item.price),
+          price: item.price,
         })),
       };
     });
 
     const orderCount = periodAgg._count._all;
-    const totalInRange = toMoneyNumber(periodAgg._sum.finalAmount);
+    const totalInRange = periodAgg._sum.finalAmount ?? 0;
 
     return NextResponse.json({
       summary: {
-        daily: roundMoney(toMoneyNumber(daily._sum.finalAmount)),
-        weekly: roundMoney(toMoneyNumber(weekly._sum.finalAmount)),
-        monthly: roundMoney(toMoneyNumber(monthly._sum.finalAmount)),
-        yearly: roundMoney(toMoneyNumber(yearly._sum.finalAmount)),
+        daily: roundMoney(daily._sum.finalAmount ?? 0),
+        weekly: roundMoney(weekly._sum.finalAmount ?? 0),
+        monthly: roundMoney(monthly._sum.finalAmount ?? 0),
+        yearly: roundMoney(yearly._sum.finalAmount ?? 0),
         orderCount,
         averageTicket: orderCount > 0 ? roundMoney(totalInRange / orderCount) : 0,
       },
