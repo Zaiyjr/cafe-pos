@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
 import { parseRangeBoundary } from '@/lib/dates';
 import {
+  MAX_ITEM_QUANTITY,
   ORDER_NUMBER_ATTEMPTS,
   generateOrderNumber,
   isPaymentMethod,
@@ -175,6 +176,12 @@ export async function POST(req: Request) {
         quantity <= 0
       ) {
         return NextResponse.json({ error: 'ຮູບແບບສິນຄ້າໃນຕະກ້າບໍ່ຖືກຕ້ອງ' }, { status: 400 });
+      }
+      if (quantity > MAX_ITEM_QUANTITY) {
+        return NextResponse.json(
+          { error: `ຈຳນວນສິນຄ້າຕໍ່ລາຍການຕ້ອງບໍ່ເກີນ ${MAX_ITEM_QUANTITY}` },
+          { status: 400 },
+        );
       }
       items.push({ productId, quantity });
     }
