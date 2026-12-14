@@ -8,8 +8,10 @@ import {
   generateOrderNumber,
   isPaymentMethod,
   isUniqueOrderNumberError,
-  roundMoney,
+  serializeOrderAmounts,
+  serializeOrderListItem,
 } from '@/lib/orders';
+import { MAX_MONEY_AMOUNT, roundMoney, toMoneyNumber } from '@/lib/money';
 
 const ORDER_STATUSES = ['PENDING', 'COMPLETED', 'CANCELLED'] as const;
 type OrderStatusParam = (typeof ORDER_STATUSES)[number];
@@ -108,7 +110,7 @@ export async function GET(request: Request) {
     ]);
 
     return NextResponse.json({
-      data: orders,
+      data: orders.map(serializeOrderListItem),
       meta: {
         page,
         pageSize,
@@ -205,13 +207,23 @@ export async function POST(req: Request) {
 
           const productById = new Map(products.map((product) => [product.id, product]));
           const totalAmount = roundMoney(
-            items.reduce((sum, item) => sum + productById.get(item.productId)!.price * item.quantity, 0),
+            items.reduce(
+              (sum, item) => sum + toMoneyNumber(productById.get(item.productId)!.price) * item.quantity,
+              0,
+            ),
           );
+
+          if (!Number.isFinite(totalAmount) || totalAmount > MAX_MONEY_AMOUNT) {
+            throw new Error('AMOUNT_OVERFLOW');
+          }
 
           let cashReceived: number | null = null;
           let changeAmount: number | null = null;
           if (paymentMethod === 'CASH') {
             const received = typeof cashRaw === 'number' ? cashRaw : totalAmount;
+            if (!Number.isFinite(received) || received > MAX_MONEY_AMOUNT) {
+              throw new Error('AMOUNT_OVERFLOW');
+            }
             if (received < totalAmount) {
               throw new Error('INSUFFICIENT_CASH');
             }
@@ -242,7 +254,7 @@ export async function POST(req: Request) {
                 productId: item.productId,
                 productName: product.name,
                 quantity: item.quantity,
-                price: product.price,
+                price: toMoneyNumber(product.price),
               };
             }),
           });
@@ -250,7 +262,10 @@ export async function POST(req: Request) {
           return order;
         });
 
-        return NextResponse.json({ success: true, order: newOrder }, { status: 201 });
+        return NextResponse.json(
+          { success: true, order: serializeOrderAmounts(newOrder) },
+          { status: 201 },
+        );
       } catch (error: unknown) {
         if (isUniqueOrderNumberError(error)) continue;
         throw error;
@@ -272,6 +287,9 @@ export async function POST(req: Request) {
     }
     if (message === 'INSUFFICIENT_CASH') {
       return NextResponse.json({ error: 'ເງິນສົດທີ່ຮັບມາບໍ່ພຽງພໍ' }, { status: 400 });
+    }
+    if (message === 'AMOUNT_OVERFLOW') {
+      return NextResponse.json({ error: 'ຈຳນວນເງິນເກີນຂອບເຂດທີ່ລະບົບຮອງຮັບ' }, { status: 400 });
     }
     // ສິນຄ້າຖືກລຶບລະຫວ່າງ checkout — ໃຫ້ client ໂຫຼດຕະກ້າໃໝ່
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {

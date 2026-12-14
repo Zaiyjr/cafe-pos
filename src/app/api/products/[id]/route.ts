@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requirePermission, PERMISSIONS, categoryBelongsToTenant, forbiddenResponse } from '@/lib/tenant';
+import { serializeProduct } from '@/lib/products';
+import { parsePositiveMoney } from '@/lib/money';
 
 // 1. PUT: ແກ້ໄຂຂໍ້ມູນສິນຄ້າ
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> | { id: string } }) {
@@ -16,7 +18,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     const body = await req.json();
     const { name, price, categoryId, description, image } = body;
-    const parsedPrice = typeof price === 'number' ? price : parseFloat(price);
+    const parsedPrice = parsePositiveMoney(price);
+    if (parsedPrice === null) {
+      return NextResponse.json({ error: 'ລາຄາສິນຄ້າບໍ່ຖືກຕ້ອງ' }, { status: 400 });
+    }
 
     // ຖ້າມີການປ່ຽນ category ຕ້ອງຢັ້ງຢືນວ່າເປັນໝວດຂອງຮ້ານນີ້ເທົ່ານັ້ນ
     // (ສະເພາະແຖວສິນຄ້າຢ່າງດຽວບໍ່ພຽງພໍ ດຽວຈະແນບໄປຫາ category ຮ້ານອື່ນໄດ້)
@@ -35,7 +40,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       },
     });
 
-    return NextResponse.json(updatedProduct, { status: 200 });
+    return NextResponse.json(serializeProduct(updatedProduct), { status: 200 });
   } catch (error: any) {
     if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
       return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
