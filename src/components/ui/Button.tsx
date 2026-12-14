@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react';
+import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { cx } from './cn';
 
@@ -27,6 +28,15 @@ const sizeClasses: Record<ButtonSize, string> = {
   pos: 'h-12 min-h-12 px-5 text-body',
 };
 
+function buttonClasses(variant: ButtonVariant, size: ButtonSize, className?: string): string {
+  return cx(
+    'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-60',
+    variantClasses[variant],
+    sizeClasses[size],
+    className,
+  );
+}
+
 export function Button({
   variant = 'primary',
   size = 'md',
@@ -42,16 +52,39 @@ export function Button({
     <button
       type={type}
       disabled={disabled || loading}
-      className={cx(
-        'inline-flex items-center justify-center gap-2 rounded-md font-semibold transition active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-60',
-        variantClasses[variant],
-        sizeClasses[size],
-        className,
-      )}
+      className={buttonClasses(variant, size, className)}
       {...props}
     >
-      {loading ? <Loader2 size={18} className='animate-spin' /> : leftIcon}
+      {loading ? <Loader2 size={20} className='animate-spin' /> : leftIcon}
       {children}
     </button>
+  );
+}
+
+export interface ButtonLinkProps
+  extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'className' | 'children'> {
+  href: string;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  leftIcon?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}
+
+/** ลิงก์ที่หน้าตาเดียวกับ Button — ใช้แทนการวาดปุ่มเองด้วย <Link> */
+export function ButtonLink({
+  href,
+  variant = 'primary',
+  size = 'md',
+  leftIcon,
+  children,
+  className,
+  ...props
+}: ButtonLinkProps) {
+  return (
+    <Link href={href} className={buttonClasses(variant, size, className)} {...props}>
+      {leftIcon}
+      {children}
+    </Link>
   );
 }

@@ -34,6 +34,9 @@ export function usePos() {
   const total = getTotalPrice();
   const receivedAmount = cashReceived.trim() === "" ? 0 : Number(cashReceived);
   const changeAmount = Number.isFinite(receivedAmount) ? Math.max(0, receivedAmount - total) : 0;
+  const shortfall = Number.isFinite(receivedAmount) ? Math.max(0, total - receivedAmount) : 0;
+  const insufficientCash =
+    paymentMethod === "CASH" && Number.isFinite(receivedAmount) && receivedAmount < total;
   const canConfirmPayment =
     cart.length > 0 && (paymentMethod === "TRANSFER" || (Number.isFinite(receivedAmount) && receivedAmount >= total));
 
@@ -108,11 +111,14 @@ export function usePos() {
     addToCart,
     updateQuantity,
     getTotalPrice,
+    total,
     paymentMethod,
     setPaymentMethod,
     cashReceived,
     setCashReceived,
     changeAmount,
+    shortfall,
+    insufficientCash,
     canConfirmPayment,
     isSubmitting: submitOrderMutation.isPending,
 

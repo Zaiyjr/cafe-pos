@@ -17,6 +17,7 @@ import {
   Button,
   Card,
   EmptyState,
+  FormField,
   Input,
   Modal,
   Select,
@@ -29,22 +30,12 @@ import {
   THead,
   TR,
   Textarea,
-  type BadgeTone,
 } from '@/components/ui';
 import type { OrderFilters, OrderStatus, PaymentMethod } from '@/lib/api';
+import { ORDER_STATUS_META, paymentMethodBadge } from '@/lib/orderDisplay';
 import { useOrders } from './hooks/useOrders';
 
 const PAGE_SIZE = 20;
-
-const STATUS_META: Record<OrderStatus, { label: string; tone: BadgeTone }> = {
-  PENDING: { label: 'ລໍຖ້າ', tone: 'warning' },
-  COMPLETED: { label: 'ສຳເລັດ', tone: 'success' },
-  CANCELLED: { label: 'ຍົກເລີກ', tone: 'danger' },
-};
-
-function paymentLabel(method: string): string {
-  return method === 'TRANSFER' ? 'ໂອນ / QR' : 'ເງິນສົດ';
-}
 
 function formatMoney(value: number): string {
   return `${value.toLocaleString()} ກີບ`;
@@ -66,15 +57,6 @@ function useDebouncedValue<T>(value: T, delay = 300): T {
     return () => clearTimeout(timer);
   }, [value, delay]);
   return debounced;
-}
-
-function FilterField({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <span className='mb-1.5 block text-caption font-semibold text-ink-muted'>{label}</span>
-      {children}
-    </div>
-  );
 }
 
 export default function AdminOrdersPage() {
@@ -108,7 +90,7 @@ export default function AdminOrdersPage() {
 
   const orders = useOrders(filters);
   const detail = orders.detail;
-  const detailStatus = detail ? STATUS_META[detail.status] : null;
+  const detailStatus = detail ? ORDER_STATUS_META[detail.status] : null;
   const startRow = orders.meta.total === 0 ? 0 : (orders.meta.page - 1) * orders.meta.pageSize + 1;
   const endRow = Math.min(orders.meta.page * orders.meta.pageSize, orders.meta.total);
 
@@ -154,9 +136,10 @@ export default function AdminOrdersPage() {
       <Card className='space-y-4'>
         <div className='grid gap-3 md:grid-cols-2 xl:grid-cols-12'>
           <div className='xl:col-span-4'>
-            <FilterField label='ຄົ້ນຫາ'>
+            <FormField label='ຄົ້ນຫາ' htmlFor='orders-search'>
               <Input
-                leftIcon={<Search size={18} />}
+                id='orders-search'
+                leftIcon={<Search size={20} />}
                 placeholder='ເລກບິນ ຫຼື ຊື່ພະນັກງານ'
                 value={query}
                 onChange={(event) => {
@@ -165,11 +148,12 @@ export default function AdminOrdersPage() {
                 }}
                 aria-label='ຄົ້ນຫາບິນ'
               />
-            </FilterField>
+            </FormField>
           </div>
           <div className='xl:col-span-2'>
-            <FilterField label='ສະຖານະ'>
+            <FormField label='ສະຖານະ' htmlFor='orders-status'>
               <Select
+                id='orders-status'
                 value={statusFilter}
                 onChange={(event) => {
                   setStatusFilter(event.target.value as OrderStatus | 'ALL');
@@ -182,11 +166,12 @@ export default function AdminOrdersPage() {
                 <option value='CANCELLED'>ຍົກເລີກ</option>
                 <option value='PENDING'>ລໍຖ້າ</option>
               </Select>
-            </FilterField>
+            </FormField>
           </div>
           <div className='xl:col-span-2'>
-            <FilterField label='ການຊຳລະ'>
+            <FormField label='ການຊຳລະ' htmlFor='orders-payment'>
               <Select
+                id='orders-payment'
                 value={paymentFilter}
                 onChange={(event) => {
                   setPaymentFilter(event.target.value as PaymentMethod | 'ALL');
@@ -198,11 +183,12 @@ export default function AdminOrdersPage() {
                 <option value='CASH'>ເງິນສົດ</option>
                 <option value='TRANSFER'>ໂອນ / QR</option>
               </Select>
-            </FilterField>
+            </FormField>
           </div>
           <div className='xl:col-span-2'>
-            <FilterField label='ຈາກວັນທີ'>
+            <FormField label='ຈາກວັນທີ' htmlFor='orders-from'>
               <Input
+                id='orders-from'
                 type='date'
                 value={fromDate}
                 onChange={(event) => {
@@ -211,11 +197,12 @@ export default function AdminOrdersPage() {
                 }}
                 aria-label='ຈາກວັນທີ'
               />
-            </FilterField>
+            </FormField>
           </div>
           <div className='xl:col-span-2'>
-            <FilterField label='ຮອດວັນທີ'>
+            <FormField label='ຮອດວັນທີ' htmlFor='orders-to'>
               <Input
+                id='orders-to'
                 type='date'
                 value={toDate}
                 onChange={(event) => {
@@ -224,7 +211,7 @@ export default function AdminOrdersPage() {
                 }}
                 aria-label='ຮອດວັນທີ'
               />
-            </FilterField>
+            </FormField>
           </div>
         </div>
         <div className='flex items-center justify-between gap-3 border-t border-line pt-3'>
@@ -259,7 +246,7 @@ export default function AdminOrdersPage() {
           </div>
         ) : orders.orders.length === 0 ? (
           <EmptyState
-            icon={<SearchX size={26} />}
+            icon={<SearchX size={24} />}
             title='ບໍ່ພົບບິນຕາມເງື່ອນໄຂ'
             description='ລອງປ່ຽນຊ່ວງວັນທີ, ສະຖານະ ຫຼື ຄຳຄົ້ນຫາ'
             className='py-16'
@@ -281,7 +268,7 @@ export default function AdminOrdersPage() {
                 </THead>
                 <TBody>
                   {orders.orders.map((order) => {
-                    const status = STATUS_META[order.status];
+                    const status = ORDER_STATUS_META[order.status];
                     const firstItem = order.items[0]?.product?.name ?? 'ບໍ່ມີລາຍການ';
                     return (
                       <TR key={order.id}>
@@ -297,8 +284,8 @@ export default function AdminOrdersPage() {
                           )}
                         </TD>
                         <TD>
-                          <Badge tone={order.paymentMethod === 'TRANSFER' ? 'info' : 'neutral'}>
-                            {paymentLabel(order.paymentMethod)}
+                          <Badge tone={paymentMethodBadge(order.paymentMethod).tone}>
+                            {paymentMethodBadge(order.paymentMethod).label}
                           </Badge>
                         </TD>
                         <TD className='whitespace-nowrap text-right font-bold tabular-nums'>
@@ -316,7 +303,7 @@ export default function AdminOrdersPage() {
                             onClick={() => orders.openDetail(order.id)}
                             aria-label={`ເບິ່ງບິນ ${order.orderNumber}`}
                           >
-                            <Eye size={18} />
+                            <Eye size={20} />
                           </Button>
                         </TD>
                       </TR>
@@ -368,7 +355,7 @@ export default function AdminOrdersPage() {
               {detail.status === 'COMPLETED' && canVoid && (
                 <Button
                   variant='danger'
-                  leftIcon={<Ban size={18} />}
+                  leftIcon={<Ban size={20} />}
                   onClick={() => {
                     setVoidReason('');
                     setConfirmOpen(true);
@@ -400,8 +387,8 @@ export default function AdminOrdersPage() {
               <div>
                 <span className='block text-caption font-semibold text-ink-muted'>ການຊຳລະ</span>
                 <span className='mt-0.5 block'>
-                  <Badge tone={detail.paymentMethod === 'TRANSFER' ? 'info' : 'neutral'}>
-                    {paymentLabel(detail.paymentMethod)}
+                  <Badge tone={paymentMethodBadge(detail.paymentMethod).tone}>
+                    {paymentMethodBadge(detail.paymentMethod).label}
                   </Badge>
                 </span>
               </div>

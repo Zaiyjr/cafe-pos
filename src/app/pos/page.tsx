@@ -17,6 +17,7 @@ export default function PosPage() {
     addToCart,
     updateQuantity,
     getTotalPrice,
+    total,
     isCheckoutModalOpen,
     checkoutStatus,
     paymentMethod,
@@ -24,6 +25,8 @@ export default function PosPage() {
     cashReceived,
     setCashReceived,
     changeAmount,
+    shortfall,
+    insufficientCash,
     canConfirmPayment,
     isSubmitting,
     openCheckoutModal,
@@ -69,9 +72,6 @@ export default function PosPage() {
     );
   }
 
-  const total = getTotalPrice();
-  const receivedAmount = cashReceived.trim() === '' ? 0 : Number(cashReceived);
-  const insufficientCash = paymentMethod === 'CASH' && Number.isFinite(receivedAmount) && receivedAmount < total;
 
   const modalTitle =
     checkoutStatus === 'success'
@@ -110,7 +110,7 @@ export default function PosPage() {
         <div className='flex-1 overflow-y-auto pr-1'>
           {filteredProducts.length === 0 ? (
             <EmptyState
-              icon={<Search size={26} />}
+              icon={<Search size={24} />}
               title='ບໍ່ມີລາຍການເມນູໃນປະເພດນີ້'
               description='ລອງເລືອກປະເພດອື່ນ ຫຼື ສ້າງເມນູໃໝ່ໃນຫລັງບ້ານ'
               action={
@@ -160,7 +160,7 @@ export default function PosPage() {
                           <span className='text-caption font-semibold text-ink-muted'>ກີບ</span>
                         </div>
                         <span className='inline-flex h-9 w-9 items-center justify-center rounded-pill bg-brand-subtle text-brand-ink transition group-hover:bg-brand group-hover:text-ink-inverse'>
-                          <Plus size={18} />
+                          <Plus size={20} />
                         </span>
                       </div>
                     </div>
@@ -206,29 +206,31 @@ export default function PosPage() {
       >
         {checkoutStatus === 'scanning' && (
           <div className='space-y-4'>
-            <div className='grid grid-cols-2 gap-2 rounded-lg bg-surface-muted p-1'>
-              <button
-                type='button'
+            <div className='grid grid-cols-2 gap-2'>
+              <Button
+                variant={paymentMethod === 'CASH' ? 'primary' : 'secondary'}
+                size='pos'
+                className='w-full'
                 onClick={() => setPaymentMethod('CASH')}
                 aria-pressed={paymentMethod === 'CASH'}
-                className={`inline-flex h-11 items-center justify-center gap-2 rounded-md text-body-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${paymentMethod === 'CASH' ? 'bg-surface text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'}`}
+                leftIcon={<Banknote size={20} />}
               >
-                <Banknote size={18} />
                 ເງິນສົດ
-              </button>
-              <button
-                type='button'
+              </Button>
+              <Button
+                variant={paymentMethod === 'TRANSFER' ? 'primary' : 'secondary'}
+                size='pos'
+                className='w-full'
                 onClick={() => setPaymentMethod('TRANSFER')}
                 aria-pressed={paymentMethod === 'TRANSFER'}
-                className={`inline-flex h-11 items-center justify-center gap-2 rounded-md text-body-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${paymentMethod === 'TRANSFER' ? 'bg-surface text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'}`}
+                leftIcon={<QrCode size={20} />}
               >
-                <QrCode size={18} />
                 ໂອນ / QR
-              </button>
+              </Button>
             </div>
 
             <div className='rounded-lg bg-brand-subtle px-4 py-4 text-center'>
-              <span className='block text-caption font-bold uppercase tracking-wide text-brand-ink'>
+              <span className='block text-caption font-bold text-brand-ink'>
                 ຍອດເງິນທີ່ຕ້ອງຊຳລະ
               </span>
               <span className='mt-1 block text-3xl font-bold tabular-nums text-brand-ink'>
@@ -246,19 +248,21 @@ export default function PosPage() {
                   step={1000}
                   value={cashReceived}
                   onChange={(event) => setCashReceived(event.target.value)}
+                  className='tabular-nums'
                   hint='ປ້ອນຍອດທີ່ຮັບຈາກລູກຄ້າ ເພື່ອຄິດເງິນທອນ'
                 />
                 <div className='flex items-center justify-between gap-2'>
-                  <button
-                    type='button'
+                  <Button
+                    variant='ghost'
+                    size='pos'
+                    className='px-3 text-brand-ink'
                     onClick={() => setCashReceived(String(total))}
-                    className='text-body-sm font-semibold text-brand-ink underline underline-offset-4 hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
                   >
                     ຮັບພໍດີ
-                  </button>
+                  </Button>
                   <span className={`text-body-sm font-bold tabular-nums ${insufficientCash ? 'text-danger-ink' : 'text-success-ink'}`}>
                     {insufficientCash
-                      ? `ຍັງຂາດ ${(total - receivedAmount).toLocaleString()} ກີບ`
+                      ? `ຍັງຂາດ ${shortfall.toLocaleString()} ກີບ`
                       : `ເງິນທອນ ${changeAmount.toLocaleString()} ກີບ`}
                   </span>
                 </div>

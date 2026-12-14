@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
+import { orderDetailSelect } from '@/lib/orders';
 
 const MAX_REASON_LENGTH = 300;
 
@@ -60,40 +61,7 @@ export async function POST(
 
     const order = await prisma.order.findFirst({
       where: { id, tenantId: ctx.tenantId },
-      select: {
-        id: true,
-        orderNumber: true,
-        status: true,
-        paymentMethod: true,
-        totalAmount: true,
-        discount: true,
-        finalAmount: true,
-        cashReceived: true,
-        changeAmount: true,
-        createdAt: true,
-        updatedAt: true,
-        voidedAt: true,
-        voidReason: true,
-        user: { select: { id: true, name: true } },
-        voidedBy: { select: { id: true, name: true } },
-        items: {
-          orderBy: { createdAt: 'asc' as const },
-          select: {
-            id: true,
-            quantity: true,
-            price: true,
-            createdAt: true,
-            product: {
-              select: {
-                id: true,
-                name: true,
-                price: true,
-                category: { select: { id: true, name: true } },
-              },
-            },
-          },
-        },
-      },
+      select: orderDetailSelect,
     });
 
     return NextResponse.json({ success: true, order });

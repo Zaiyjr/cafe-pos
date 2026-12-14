@@ -1,5 +1,5 @@
 export { cx } from './cn';
-export { Button, type ButtonProps, type ButtonSize, type ButtonVariant } from './Button';
+export { Button, ButtonLink, type ButtonProps, type ButtonLinkProps, type ButtonSize, type ButtonVariant } from './Button';
 export { Input, Textarea, Select, FormField, type InputProps, type TextareaProps, type SelectProps, type FormFieldProps } from './Input';
 export { Card, CardHeader, CardTitle, type CardProps } from './Card';
 export { Badge, type BadgeProps, type BadgeTone } from './Badge';
