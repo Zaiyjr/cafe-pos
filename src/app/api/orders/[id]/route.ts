@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
-import { orderDetailSelect } from '@/lib/orders';
+import { orderDetailSelect, serializeOrderDetail } from '@/lib/orders';
 
 /** GET /api/orders/[id] — ລາຍລະອຽດບິນ; ບິນຂອງ tenant ອື່ນຕອບ 404 */
 export async function GET(
@@ -25,7 +25,7 @@ export async function GET(
       return NextResponse.json({ error: 'ບໍ່ພົບບິນທີ່ຕ້ອງການ' }, { status: 404 });
     }
 
-    return NextResponse.json(order);
+    return NextResponse.json(serializeOrderDetail(order));
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : '';
     if (message === 'UNAUTHORIZED' || message === 'NO_TENANT') {
