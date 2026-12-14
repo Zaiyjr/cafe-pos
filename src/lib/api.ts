@@ -90,6 +90,13 @@ export interface TenantRole {
   description: string | null;
   isDefault: boolean;
   permissions: string[];
+  userCount?: number;
+}
+
+export interface PermissionItem {
+  id: string;
+  name: string;
+  description: string | null;
 }
 
 export const queryKeys = {
@@ -97,6 +104,7 @@ export const queryKeys = {
   categories: ['categories'] as const,
   users: ['users'] as const,
   roles: ['roles'] as const,
+  permissions: ['permissions'] as const,
   stats: (params: { period: string; historyPeriod: string; selectedDate?: string; selectedMonth?: string }) =>
     ['stats', params.period, params.historyPeriod, params.selectedDate ?? '', params.selectedMonth ?? ''] as const,
   orders: (filters: OrderFilters) => ['orders', filters] as const,

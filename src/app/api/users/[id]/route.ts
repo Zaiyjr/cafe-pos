@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { requirePermission, PERMISSIONS, roleBelongsToTenant, tenantErrorResponse } from '@/lib/tenant';
+import { forbiddenResponse, requirePermission, PERMISSIONS, roleBelongsToTenant, tenantErrorResponse } from '@/lib/tenant';
 import { serializeTenantUser, tenantUserSelect } from '@/lib/users';
 
 type UserRouteParams = { params: Promise<{ id: string }> | { id: string } };
@@ -19,10 +19,13 @@ export async function PUT(req: Request, { params }: UserRouteParams) {
 
     const existingUser = await prisma.user.findFirst({
       where: { id, tenantId },
-      select: { id: true, roleId: true },
+      select: { id: true, roleId: true, isSuperAdmin: true },
     });
     if (!existingUser) {
       return NextResponse.json({ error: 'ບໍ່ພົບຜູ້ໃຊ້ໃນຮ້ານນີ້' }, { status: 404 });
+    }
+    if (existingUser.isSuperAdmin) {
+      return forbiddenResponse();
     }
 
     const body = await req.json();
@@ -86,10 +89,13 @@ export async function DELETE(_req: Request, { params }: UserRouteParams) {
 
     const existingUser = await prisma.user.findFirst({
       where: { id, tenantId },
-      select: { id: true },
+      select: { id: true, isSuperAdmin: true },
     });
     if (!existingUser) {
       return NextResponse.json({ error: 'ບໍ່ພົບຜູ້ໃຊ້ໃນຮ້ານນີ້' }, { status: 404 });
+    }
+    if (existingUser.isSuperAdmin) {
+      return forbiddenResponse();
     }
 
     await prisma.user.delete({ where: { id, tenantId } });

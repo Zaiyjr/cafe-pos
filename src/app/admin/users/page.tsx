@@ -1,11 +1,19 @@
 'use client';
 
+import { useState } from 'react';
 import { useUsers } from './hooks/useUsers';
+import { RolesTab } from './components/RolesTab';
 import { useSession } from 'next-auth/react';
-import { Pencil, ShieldAlert, Trash2, Users } from 'lucide-react';
+import { Pencil, Shield, ShieldAlert, Trash2, Users } from 'lucide-react';
 import { Badge, Button, Card, EmptyState, Input, Modal, Select, Table, TableWrap, TBody, TD, THead, TH, TR } from '@/components/ui';
 
 export default function AdminUsersPage() {
+  const [activeTab, setActiveTab] = useState<'users' | 'roles'>('users');
+  const { data: session, status } = useSession();
+  const canManageUsers =
+    !!session?.user?.isSuperAdmin || (session?.user?.permissions || []).includes('MANAGE_USERS');
+  const currentUserId = session?.user?.id;
+
   const {
     users,
     roles,
@@ -26,17 +34,13 @@ export default function AdminUsersPage() {
     setPendingDeleteUser,
     handleConfirmDeleteUser,
     isDeleting,
-  } = useUsers();
-  const { data: session, status } = useSession();
-  const canManageUsers =
-    !!session?.user?.isSuperAdmin || (session?.user?.permissions || []).includes('MANAGE_USERS');
-  const currentUserId = session?.user?.id;
+  } = useUsers(canManageUsers);
 
   if (status === 'authenticated' && !canManageUsers) {
     return (
       <div className='mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-8'>
         <EmptyState
-          icon={<ShieldAlert size={26} />}
+          icon={<ShieldAlert size={24} />}
           title='ບໍ່ມີສິດເຂົ້າເຖິງ'
           description='ການຈັດການຜູ້ໃຊ້ຕ້ອງມີສິດ MANAGE_USERS — ຕິດຕໍ່ເຈົ້າຂອງຮ້ານຖ້າຕ້ອງການເພີ່ມຜູ້ໃຊ້'
         />
@@ -46,15 +50,40 @@ export default function AdminUsersPage() {
 
   return (
     <div className='mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-8'>
-      <div className='flex items-center gap-3'>
-        <span className='inline-flex h-12 w-12 items-center justify-center rounded-lg bg-brand-subtle text-brand-ink'>
-          <Users size={24} />
-        </span>
-        <div>
-          <h1 className='text-2xl font-bold tracking-tight text-ink'>ຈັດການຜູ້ໃຊ້</h1>
-          <p className='mt-0.5 text-body-sm text-ink-muted'>ຜູ້ໃຊ້ທຸກຄົນໃນຮ້ານ ແລະ ບົດບາດຂອງພວກເຂົາ</p>
+      <div className='flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between'>
+        <div className='flex items-center gap-3'>
+          <span className='inline-flex h-12 w-12 items-center justify-center rounded-lg bg-brand-subtle text-brand-ink'>
+            <Users size={24} />
+          </span>
+          <div>
+            <h1 className='text-2xl font-bold tracking-tight text-ink'>ຈັດການຜູ້ໃຊ້ & ບົດບາດ</h1>
+            <p className='mt-0.5 text-body-sm text-ink-muted'>ຜູ້ໃຊ້ທຸກຄົນໃນຮ້ານ, ບົດບາດ ແລະ ສິດທິການເຂົ້າເຖິງ</p>
+          </div>
+        </div>
+        <div className='flex gap-2'>
+          <Button
+            variant={activeTab === 'users' ? 'primary' : 'secondary'}
+            size='md'
+            onClick={() => setActiveTab('users')}
+          >
+            <Users size={16} />
+            ຜູ້ໃຊ້ ({users.length})
+          </Button>
+          <Button
+            variant={activeTab === 'roles' ? 'primary' : 'secondary'}
+            size='md'
+            onClick={() => setActiveTab('roles')}
+          >
+            <Shield size={16} />
+            ບົດບາດ & ສິດ ({roles.length})
+          </Button>
         </div>
       </div>
+
+      {activeTab === 'roles' ? (
+        <RolesTab enabled={canManageUsers} />
+      ) : (
+        <>
 
       <div className='grid grid-cols-1 gap-6 md:grid-cols-3'>
         <Card className='h-fit'>
@@ -112,7 +141,7 @@ export default function AdminUsersPage() {
             <p className='px-5 py-10 text-center text-body-sm font-semibold text-ink-muted'>ກຳລັງໂຫຼດ...</p>
           ) : users.length === 0 ? (
             <EmptyState
-              icon={<Users size={26} />}
+              icon={<Users size={24} />}
               title='ບໍ່ມີຜູ້ໃຊ້'
               description='ເພີ່ມຜູ້ໃຊ້ໃໝ່ຈາກຟອມດ້ານຊ້າຍເພື່ອເລີ່ມງານ'
             />
@@ -244,6 +273,8 @@ export default function AdminUsersPage() {
           {pendingDeleteUser ? ' (' + pendingDeleteUser.email + ')' : ''} — ການກະທຳນີ້ບໍ່ສາມາດຍົກເລີກໄດ້
         </p>
       </Modal>
+        </>
+      )}
     </div>
   );
 }

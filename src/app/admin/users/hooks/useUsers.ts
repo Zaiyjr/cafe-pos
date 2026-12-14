@@ -18,17 +18,19 @@ interface UpdateUserInput {
   password?: string;
 }
 
-export function useUsers() {
+export function useUsers(enabled = true) {
   const queryClient = useQueryClient();
   const pushToast = useToastStore((state) => state.push);
 
   const usersQuery = useQuery({
     queryKey: queryKeys.users,
     queryFn: () => api.get<TenantUser[]>('/api/users'),
+    enabled,
   });
   const rolesQuery = useQuery({
     queryKey: queryKeys.roles,
     queryFn: () => api.get<TenantRole[]>('/api/roles'),
+    enabled,
   });
   const users = usersQuery.data ?? [];
   const roles = rolesQuery.data ?? [];
