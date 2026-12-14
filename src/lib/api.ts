@@ -14,11 +14,71 @@ export interface Category {
   name: string;
 }
 
+export type OrderStatus = 'PENDING' | 'COMPLETED' | 'CANCELLED';
+export type PaymentMethod = 'CASH' | 'TRANSFER';
+
+export interface OrderItemSummary {
+  id: string;
+  quantity: number;
+  price: number;
+  product: { id: string; name: string } | null;
+}
+
+export interface OrderListItem {
+  id: string;
+  orderNumber: string;
+  status: OrderStatus;
+  paymentMethod: string;
+  totalAmount: number;
+  discount: number;
+  finalAmount: number;
+  cashReceived: number | null;
+  changeAmount: number | null;
+  createdAt: string;
+  voidedAt: string | null;
+  voidReason: string | null;
+  user: { id: string; name: string } | null;
+  voidedBy: { id: string; name: string } | null;
+  items: OrderItemSummary[];
+}
+
+export interface OrderItemDetail extends OrderItemSummary {
+  createdAt: string;
+  product: {
+    id: string;
+    name: string;
+    price: number;
+    category: { id: string; name: string } | null;
+  } | null;
+}
+
+export interface OrderDetail extends Omit<OrderListItem, 'items'> {
+  updatedAt: string;
+  items: OrderItemDetail[];
+}
+
+export interface OrdersPage {
+  data: OrderListItem[];
+  meta: { page: number; pageSize: number; total: number; totalPages: number };
+}
+
+export interface OrderFilters {
+  page: number;
+  pageSize: number;
+  status?: OrderStatus;
+  paymentMethod?: PaymentMethod;
+  q?: string;
+  from?: string;
+  to?: string;
+}
+
 export const queryKeys = {
   products: ['products'] as const,
   categories: ['categories'] as const,
   stats: (params: { period: string; historyPeriod: string; selectedDate?: string; selectedMonth?: string }) =>
     ['stats', params.period, params.historyPeriod, params.selectedDate ?? '', params.selectedMonth ?? ''] as const,
+  orders: (filters: OrderFilters) => ['orders', filters] as const,
+  order: (id: string) => ['orders', 'detail', id] as const,
 };
 
 async function parseError(res: Response): Promise<string> {

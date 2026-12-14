@@ -1,173 +1,275 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
-import { 
-  startOfDay, startOfWeek, endOfWeek, startOfMonth, endOfMonth, 
-  startOfYear, endOfYear, eachDayOfInterval, eachMonthOfInterval, format 
-} from 'date-fns';
+import {
+  addDays,
+  endOfLaoYearExclusive,
+  laoDateKey,
+  laoDayOfMonth,
+  laoMonthKey,
+  laoMonthRange,
+  laoWeekday,
+  startOfLaoDateKey,
+  startOfLaoDay,
+  startOfLaoMonth,
+  startOfLaoMonthOffset,
+  startOfLaoWeek,
+  startOfLaoYear,
+} from '@/lib/dates';
+import { PAYMENT_METHODS, roundMoney } from '@/lib/orders';
+
+const laoDays = ['ອາທິດ', 'ຈັນ', 'ອັງຄານ', 'ພຸດ', 'ພະຫັດ', 'ສຸກ', 'ເສົາ'];
+const laoMonths = [
+  'ມັງກອນ', 'ກຸມພາ', 'ມີນາ', 'ເມສາ', 'ພຶດສະພາ', 'ມິຖຸນາ',
+  'ກໍລະກົດ', 'ສິງຫາ', 'ກັນຍາ', 'ຕຸລາ', 'ພະຈິກ', 'ທັນວາ',
+];
 
 export async function GET(request: Request) {
   try {
     const { tenantId } = await requirePermission(PERMISSIONS.VIEW_SALES);
 
     const { searchParams } = new URL(request.url);
-    const period = searchParams.get('period') || 'weekly'; 
-    const historyPeriod = searchParams.get('historyPeriod') || 'daily'; 
-    
-    const selectedDate = searchParams.get('selectedDate');   
-    const selectedMonth = searchParams.get('selectedMonth'); 
+    const period = searchParams.get('period') || 'weekly';
+    const historyPeriod = searchParams.get('historyPeriod') || 'daily';
+    const selectedDate = searchParams.get('selectedDate');
+    const selectedMonth = searchParams.get('selectedMonth');
 
     const now = new Date();
+    const completedOnly = { tenantId, status: 'COMPLETED' as const };
 
-    // [1]. Query Summary ສໍາລັບ Cards (Scoped by tenantId)
+    // [1]. Summary cards — ນັບສະເພາະບິນ COMPLETED ດ້ວຍຍອດສຸດທ້າຍ (finalAmount)
     const [daily, weekly, monthly, yearly] = await Promise.all([
-      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { tenantId, createdAt: { gte: startOfDay(now) } } }),
-      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { tenantId, createdAt: { gte: startOfWeek(now, { weekStartsOn: 1 }) } } }),
-      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { tenantId, createdAt: { gte: startOfMonth(now) } } }),
-      prisma.order.aggregate({ _sum: { totalAmount: true }, where: { tenantId, createdAt: { gte: startOfYear(now) } } }),
+      prisma.order.aggregate({
+        _sum: { finalAmount: true },
+        where: { ...completedOnly, createdAt: { gte: startOfLaoDay(now) } },
+      }),
+      prisma.order.aggregate({
+        _sum: { finalAmount: true },
+        where: { ...completedOnly, createdAt: { gte: startOfLaoWeek(now) } },
+      }),
+      prisma.order.aggregate({
+        _sum: { finalAmount: true },
+        where: { ...completedOnly, createdAt: { gte: startOfLaoMonth(now) } },
+      }),
+      prisma.order.aggregate({
+        _sum: { finalAmount: true },
+        where: { ...completedOnly, createdAt: { gte: startOfLaoYear(now) } },
+      }),
     ]);
 
-    // [2]. Logic ສໍາລັບກາຟ
-    let startDate: Date;
-    let endDate: Date;
-    let history: { date: string; sales: number }[] = [];
-    const laoDays = ["ອາທິດ", "ຈັນ", "ອັງຄານ", "ພຸດ", "ພະຫັດ", "ສຸກ", "ເສົາ"];
-    const laoMonths = ["ມັງກອນ", "ກຸມພາ", "ມີນາ", "ເມສາ", "ພຶດສະພາ", "ມິຖຸນາ", "ກໍລະກົດ", "ສິງຫາ", "ກັນຍາ", "ຕຸລາ", "ພະຈິກ", "ທັນວາ"];
-
+    // [2]. ໄລຍະຂອງກາຟຕາມ period — ໃຊ້ຮ່ວມກັບ orderCount/averageTicket/paymentBreakdown
+    let rangeStart: Date;
+    let rangeEnd: Date;
     if (period === 'yearly') {
-      startDate = startOfYear(now);
-      endDate = endOfYear(now);
-      const orders = await prisma.order.findMany({
-        where: { tenantId, createdAt: { gte: startDate, lte: endDate } },
-        select: { createdAt: true, totalAmount: true },
-      });
-      const monthsInterval = eachMonthOfInterval({ start: startDate, end: endDate });
-      history = monthsInterval.map((month) => {
-        const monthSales = orders
-          .filter((o) => format(o.createdAt, 'yyyy-MM') === format(month, 'yyyy-MM'))
-          .reduce((sum, o) => sum + o.totalAmount, 0);
-        return { date: laoMonths[month.getMonth()], sales: monthSales };
-      });
+      rangeStart = startOfLaoYear(now);
+      rangeEnd = endOfLaoYearExclusive(now);
+    } else if (period === 'monthly') {
+      rangeStart = startOfLaoMonth(now);
+      rangeEnd = startOfLaoMonthOffset(now, 1);
     } else {
-      let daysInterval: Date[];
-      const isMonthlyView = period === 'monthly';
-      if (isMonthlyView) {
-        startDate = startOfMonth(now);
-        endDate = endOfMonth(now);
-      } else {
-        startDate = startOfWeek(now, { weekStartsOn: 1 });
-        endDate = endOfWeek(now, { weekStartsOn: 1 });
-      }
-      const orders = await prisma.order.findMany({
-        where: { tenantId, createdAt: { gte: startDate, lte: endDate } },
-        select: { createdAt: true, totalAmount: true },
-      });
-      daysInterval = eachDayOfInterval({ start: startDate, end: endDate });
-      history = daysInterval.map((day) => {
-        const daySales = orders
-          .filter((o) => format(o.createdAt, 'yyyy-MM-dd') === format(day, 'yyyy-MM-dd'))
-          .reduce((sum, o) => sum + o.totalAmount, 0);
-        return { date: isMonthlyView ? format(day, 'd') : laoDays[day.getDay()], sales: daySales };
-      });
+      rangeStart = startOfLaoWeek(now);
+      rangeEnd = addDays(rangeStart, 7);
     }
 
-    // [3]. Logic ສໍາລັບສິນຄ້າຂາຍດີ
-    const orderItems = await prisma.orderItem.findMany({
-      where: { order: { tenantId, createdAt: { gte: startDate, lte: endDate } } },
-      include: { product: { include: { category: true } } }
-    });
+    const completedInRange = {
+      ...completedOnly,
+      createdAt: { gte: rangeStart, lt: rangeEnd },
+    };
 
-    const productMap: { [key: string]: { name: string; category: string; type: string; quantity: number; revenue: number } } = {};
-    orderItems.forEach(item => {
-      const name = item.product?.name || 'ເມນູທົ່ວໄປ';
-      const category = item.product?.category?.name || 'ທົ່ວໄປ';
-      const type = (item as any).type || 'ເຢັນ'; 
-      const key = `${name}-${type}`;
-      if (!productMap[key]) productMap[key] = { name, category, type, quantity: 0, revenue: 0 };
-      productMap[key].quantity += item.quantity;
-      productMap[key].revenue += (item.price || item.product?.price || 0) * item.quantity;
-    });
+    const [periodAgg, paymentGroups, ordersInRange] = await Promise.all([
+      prisma.order.aggregate({
+        _sum: { finalAmount: true },
+        _count: { _all: true },
+        where: completedInRange,
+      }),
+      prisma.order.groupBy({
+        by: ['paymentMethod'],
+        _sum: { finalAmount: true },
+        _count: { _all: true },
+        where: completedInRange,
+      }),
+      prisma.order.findMany({
+        where: completedInRange,
+        select: { createdAt: true, finalAmount: true },
+      }),
+    ]);
 
-    const topProducts = Object.values(productMap)
-      .sort((a, b) => b.quantity - a.quantity)
-      .slice(0, 5);
-
-    // [4]. ປະຫວັດການຂາຍຍ້ອນຫຼັງ
-    let historyStart: Date = startOfDay(now);
-    let historyEnd: Date = now;
-
-    if (historyPeriod === 'weekly') {
-      historyStart = startOfWeek(now, { weekStartsOn: 1 });
-      historyEnd = endOfWeek(now, { weekStartsOn: 1 });
-    } else if (historyPeriod === 'monthly') {
-      historyStart = startOfMonth(now);
-      historyEnd = endOfMonth(now);
-    } else if (historyPeriod === 'custom_date' && selectedDate) {
-      historyStart = new Date(selectedDate);
-      historyStart.setHours(0, 0, 0, 0); 
-      historyEnd = new Date(selectedDate);
-      historyEnd.setHours(23, 59, 59, 999); 
-    } else if (historyPeriod === 'custom_month' && selectedMonth) {
-      const [year, month] = selectedMonth.split('-').map(Number);
-      historyStart = new Date(year, month - 1, 1, 0, 0, 0, 0);
-      historyEnd = new Date(year, month, 0, 23, 59, 59, 999); 
-    } else {
-      historyStart = startOfDay(now);
-      historyEnd = now;
-    }
-
-    const recentOrders = await prisma.order.findMany({
-      where: {
-        tenantId,
-        createdAt: {
-          gte: historyStart,
-          lte: historyEnd
-        }
-      },
-      orderBy: { createdAt: 'desc' },
-      include: {
-        items: {
-          include: { product: { include: { category: true } } }
-        }
-      }
-    });
-
-    const formattedRecentOrders = recentOrders.map(order => {
-      const categoriesSet = new Set(
-        order.items.map(item => item.product?.category?.name || 'ທົ່ວໄປ')
-      );
+    const paymentMethodSet = new Set<string>(PAYMENT_METHODS);
+    paymentGroups.forEach((group) => paymentMethodSet.add(group.paymentMethod));
+    const paymentBreakdown = Array.from(paymentMethodSet).map((method) => {
+      const row = paymentGroups.find((group) => group.paymentMethod === method);
       return {
-        id: order.id,
-        totalAmount: order.totalAmount,
-        createdAt: order.createdAt,
-        category: Array.from(categoriesSet).join(', '),
-        items: order.items.map(item => ({
-          productName: item.product?.name || 'ບໍ່ມີຊື່ເມນູ',
-          quantity: item.quantity
-        }))
+        method,
+        amount: roundMoney(row?._sum.finalAmount ?? 0),
+        count: row?._count._all ?? 0,
       };
     });
 
-    return NextResponse.json({
-      summary: {
-        daily: daily._sum.totalAmount || 0,
-        weekly: weekly._sum.totalAmount || 0,
-        monthly: monthly._sum.totalAmount || 0,
-        yearly: yearly._sum.totalAmount || 0,
+    const salesByDay = new Map<string, number>();
+    const salesByMonth = new Map<string, number>();
+    for (const order of ordersInRange) {
+      const dayKey = laoDateKey(order.createdAt);
+      salesByDay.set(dayKey, (salesByDay.get(dayKey) ?? 0) + order.finalAmount);
+      const monthKey = laoMonthKey(order.createdAt);
+      salesByMonth.set(monthKey, (salesByMonth.get(monthKey) ?? 0) + order.finalAmount);
+    }
+
+    let history: { date: string; sales: number }[];
+    if (period === 'yearly') {
+      history = Array.from({ length: 12 }, (_, index) => {
+        const monthStart = startOfLaoMonthOffset(rangeStart, index);
+        return {
+          date: laoMonths[index],
+          sales: roundMoney(salesByMonth.get(laoMonthKey(monthStart)) ?? 0),
+        };
+      });
+    } else {
+      const days: Date[] = [];
+      for (let cursor = rangeStart; cursor < rangeEnd; cursor = addDays(cursor, 1)) {
+        days.push(cursor);
+      }
+      const isMonthlyView = period === 'monthly';
+      history = days.map((day) => ({
+        date: isMonthlyView ? String(laoDayOfMonth(day)) : laoDays[laoWeekday(day)],
+        sales: roundMoney(salesByDay.get(laoDateKey(day)) ?? 0),
+      }));
+    }
+
+    // [3]. ສິນຄ້າຂາຍດີ — ສະເພາະບິນ COMPLETED ໃນຊ່ວງທີ່ເລືອກ
+    const orderItems = await prisma.orderItem.findMany({
+      where: { order: completedInRange },
+      select: {
+        quantity: true,
+        price: true,
+        product: {
+          select: {
+            name: true,
+            category: { select: { name: true } },
+          },
+        },
       },
-      history,
-      topProducts,
-      recentOrders: formattedRecentOrders
     });
 
-  } catch (error: any) {
-    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
+    const productMap = new Map<string, { name: string; category: string; quantity: number; revenue: number }>();
+    for (const item of orderItems) {
+      const name = item.product?.name ?? 'ເມນູທົ່ວໄປ';
+      const category = item.product?.category?.name ?? 'ທົ່ວໄປ';
+      const key = `${name}-${category}`;
+      const existing = productMap.get(key) ?? { name, category, quantity: 0, revenue: 0 };
+      existing.quantity += item.quantity;
+      existing.revenue += item.price * item.quantity;
+      productMap.set(key, existing);
+    }
+
+    const topProducts = Array.from(productMap.values())
+      .map((product) => ({ ...product, revenue: roundMoney(product.revenue) }))
+      .sort((a, b) => b.quantity - a.quantity)
+      .slice(0, 5);
+
+    // [4]. ປະຫວັດບິນຍ້ອນຫຼັງ — ສະແດງທຸກສະຖານະ (ຍົກເລີກກໍ່ເຫັນ) ແຕ່ບໍ່ຖືກນັບໃນຍອດ
+    let historyStart = startOfLaoDay(now);
+    let historyEnd = addDays(historyStart, 1);
+
+    if (historyPeriod === 'weekly') {
+      historyStart = startOfLaoWeek(now);
+      historyEnd = addDays(historyStart, 7);
+    } else if (historyPeriod === 'monthly') {
+      historyStart = startOfLaoMonth(now);
+      historyEnd = startOfLaoMonthOffset(now, 1);
+    } else if (historyPeriod === 'custom_date' && selectedDate) {
+      const start = startOfLaoDateKey(selectedDate);
+      if (start) {
+        historyStart = start;
+        historyEnd = addDays(start, 1);
+      }
+    } else if (historyPeriod === 'custom_month' && selectedMonth) {
+      const range = laoMonthRange(selectedMonth);
+      if (range) {
+        historyStart = range.start;
+        historyEnd = range.end;
+      }
+    }
+
+    const recentOrders = await prisma.order.findMany({
+      where: { tenantId, createdAt: { gte: historyStart, lt: historyEnd } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        paymentMethod: true,
+        finalAmount: true,
+        cashReceived: true,
+        changeAmount: true,
+        createdAt: true,
+        voidReason: true,
+        user: { select: { name: true } },
+        items: {
+          select: {
+            quantity: true,
+            price: true,
+            product: {
+              select: {
+                name: true,
+                category: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const formattedRecentOrders = recentOrders.map((order) => {
+      const categories = new Set(
+        order.items.map((item) => item.product?.category?.name ?? 'ທົ່ວໄປ'),
+      );
+      return {
+        id: order.id,
+        orderNumber: order.orderNumber,
+        status: order.status,
+        paymentMethod: order.paymentMethod,
+        finalAmount: roundMoney(order.finalAmount),
+        cashReceived: order.cashReceived,
+        changeAmount: order.changeAmount,
+        createdAt: order.createdAt,
+        voidReason: order.voidReason,
+        cashierName: order.user?.name ?? null,
+        category: Array.from(categories).join(', '),
+        items: order.items.map((item) => ({
+          productName: item.product?.name ?? 'ບໍ່ມີຊື່ເມນູ',
+          quantity: item.quantity,
+          price: item.price,
+        })),
+      };
+    });
+
+    const orderCount = periodAgg._count._all;
+    const totalInRange = periodAgg._sum.finalAmount ?? 0;
+
+    return NextResponse.json({
+      summary: {
+        daily: roundMoney(daily._sum.finalAmount ?? 0),
+        weekly: roundMoney(weekly._sum.finalAmount ?? 0),
+        monthly: roundMoney(monthly._sum.finalAmount ?? 0),
+        yearly: roundMoney(yearly._sum.finalAmount ?? 0),
+        orderCount,
+        averageTicket: orderCount > 0 ? roundMoney(totalInRange / orderCount) : 0,
+      },
+      paymentBreakdown,
+      history,
+      topProducts,
+      recentOrders: formattedRecentOrders,
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : '';
+    if (message === 'UNAUTHORIZED' || message === 'NO_TENANT') {
       return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
     }
-    if (error.message === 'FORBIDDEN') {
+    if (message === 'FORBIDDEN') {
       return forbiddenResponse();
     }
-    console.error(error);
-    return NextResponse.json({ error: 'Failed to fetch stats' }, { status: 500 });
+    console.error('STATS_ERROR:', error);
+    return NextResponse.json({ error: 'ບໍ່ສາມາດດຶງສະຖິຕິໄດ້' }, { status: 500 });
   }
 }
