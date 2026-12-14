@@ -5,11 +5,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, queryKeys, type Category } from '@/lib/api';
 import { useToastStore } from '@/store/useToastStore';
 
-export function useCategory() {
+export function useCategory(enabled = true) {
   const queryClient = useQueryClient();
   const categoriesQuery = useQuery({
     queryKey: queryKeys.categories,
     queryFn: () => api.get<Category[]>('/api/categories'),
+    enabled,
   });
   const categories = categoriesQuery.data ?? [];
   const isLoading = categoriesQuery.isLoading;
@@ -17,18 +18,24 @@ export function useCategory() {
 
   const pushToast = useToastStore((state) => state.push);
   const showToast = (message: string, type: 'success' | 'error') => pushToast(message, type);
-
-  // โหลดหมวดหมู่ผ่าน TanStack Query ด้านบนแล้ว — fetchCategories เก็บไว้ให้ผู้เรียกเดิม (สั่ง invalidate แทน)
+  const showError = (error: unknown, fallback: string) => {
+    const message = error instanceof Error ? error.message : '';
+    showToast(
+      message && !message.startsWith('fetch') ? message : fallback,
+      'error',
+    );
+  };
 
   const fetchCategories = async () => {
+    await queryClient.invalidateQueries({ queryKey: queryKeys.categories });
+  };
+  const invalidateCategories = async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.categories });
   };
 
   const createCategoryMutation = useMutation({
     mutationFn: (name: string) => api.post<Category>('/api/categories', { name }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.categories });
-    },
+    onSuccess: invalidateCategories,
   });
 
   // ສ້າງ Category ໃໝ່
@@ -42,13 +49,52 @@ export function useCategory() {
       setNewCategoryName('');
     } catch (error) {
       console.error(error);
-      const message = error instanceof Error ? error.message : '';
-      showToast(
-        message && !message.startsWith('fetch')
-          ? `ບໍ່ສາມາດເພີ່ມໄດ້: ${message}`
-          : 'ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server',
-        'error',
-      );
+      showError(error, 'ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server');
+    }
+  };
+
+  // แก้ไขหมวดหมู่
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [editCategoryName, setEditCategoryName] = useState('');
+
+  const openEditCategory = (category: Category) => {
+    setEditingCategory(category);
+    setEditCategoryName(category.name);
+  };
+  const closeEditCategory = () => setEditingCategory(null);
+
+  const updateCategoryMutation = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      api.put<Category>('/api/categories/' + id, { name }),
+    onSuccess: invalidateCategories,
+  });
+
+  const handleUpdateCategory = async () => {
+    if (!editingCategory || !editCategoryName.trim()) return;
+    try {
+      await updateCategoryMutation.mutateAsync({ id: editingCategory.id, name: editCategoryName.trim() });
+      showToast('ແກ້ໄຂປະເພດສິນຄ້າສຳເລັດ!', 'success');
+      closeEditCategory();
+    } catch (error) {
+      showError(error, 'ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server');
+    }
+  };
+
+  // ຢືນຢັນການລຶບປະເພດສິນຄ້າ
+  const [pendingDeleteCategory, setPendingDeleteCategory] = useState<Category | null>(null);
+  const deleteCategoryMutation = useMutation({
+    mutationFn: (id: string) => api.del('/api/categories/' + id),
+    onSuccess: invalidateCategories,
+  });
+
+  const handleConfirmDeleteCategory = async () => {
+    if (!pendingDeleteCategory) return;
+    try {
+      await deleteCategoryMutation.mutateAsync(pendingDeleteCategory.id);
+      showToast('ລົບປະເພດສິນຄ້າສຳເລັດ!', 'success');
+      setPendingDeleteCategory(null);
+    } catch (error) {
+      showError(error, 'ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server');
     }
   };
 
@@ -58,6 +104,18 @@ export function useCategory() {
     setNewCategoryName,
     isLoading,
     handleCreateCategory,
-    fetchCategories
+    isCreating: createCategoryMutation.isPending,
+    editingCategory,
+    editCategoryName,
+    setEditCategoryName,
+    openEditCategory,
+    closeEditCategory,
+    handleUpdateCategory,
+    isUpdating: updateCategoryMutation.isPending,
+    pendingDeleteCategory,
+    setPendingDeleteCategory,
+    handleConfirmDeleteCategory,
+    isDeleting: deleteCategoryMutation.isPending,
+    fetchCategories,
   };
 }

@@ -45,6 +45,7 @@ export const PERMISSIONS = {
   CREATE_ORDER: 'CREATE_ORDER',
   VOID_ORDER: 'VOID_ORDER',
   MANAGE_USERS: 'MANAGE_USERS',
+  MANAGE_CATEGORIES: 'MANAGE_CATEGORIES',
 } as const;
 
 export type PermissionName = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
