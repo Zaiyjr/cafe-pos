@@ -257,6 +257,9 @@ model OrderItem {
   quantity  Int
   price     Float    
   createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@index([productId])
 }
 
 enum OrderStatus {

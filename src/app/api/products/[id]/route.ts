@@ -60,8 +60,22 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       return NextResponse.json({ error: 'ບໍ່ພົບ ID ຂອງສິນຄ້າ' }, { status: 400 });
     }
 
-    await prisma.product.delete({
-      where: { id, tenantId }, // ບັງຄັບ tenantId ເພື່ອປ້ອງກັນການລົບຂອງຮ້ານອື່ນ
+    await prisma.$transaction(async (tx) => {
+      const product = await tx.product.findFirst({
+        where: { id, tenantId }, // ບັງຄັບ tenantId ເພື່ອປ້ອງກັນການລົບຂອງຮ້ານອື່ນ
+        select: { name: true },
+      });
+      if (!product) {
+        throw new Error('PRODUCT_NOT_FOUND');
+      }
+
+      // ບິນທີ່ສ້າງລະຫວ່າງ rollout ອາດມີ snapshot ຫວ່າງ — ເຕີມຊື່ກ່ອນລຶບ
+      await tx.orderItem.updateMany({
+        where: { productId: id, productName: '' },
+        data: { productName: product.name },
+      });
+
+      await tx.product.delete({ where: { id } });
     });
 
     return NextResponse.json({ message: 'ລົບສິນຄ້າສຳເລັດ' }, { status: 200 });
@@ -71,6 +85,9 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     }
     if (error.message === 'FORBIDDEN') {
       return forbiddenResponse();
+    }
+    if (error.message === 'PRODUCT_NOT_FOUND') {
+      return NextResponse.json({ error: 'ບໍ່ພົບສິນຄ້າ' }, { status: 404 });
     }
     console.error('❌ DELETE_PRODUCT_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດລົບສິນຄ້າໄດ້' }, { status: 500 });

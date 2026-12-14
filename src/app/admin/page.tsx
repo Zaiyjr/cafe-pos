@@ -35,7 +35,7 @@ import {
 } from '@/components/ui';
 import { ORDER_STATUS_META, paymentMethodBadge } from '@/lib/orderDisplay';
 
-interface TopProduct { name: string; quantity: number; revenue: number; }
+interface TopProduct { key: string; name: string; category: string; quantity: number; revenue: number; }
 interface RecentOrder {
   id: string;
   orderNumber: string;
@@ -379,14 +379,14 @@ export default function AdminDashboardPage() {
             ) : (
               <div className='space-y-3'>
               {data.topProducts.map((product, index) => (
-                <div key={product.name} className='flex items-center justify-between gap-3 rounded-lg bg-surface-muted p-3 transition-colors hover:bg-surface-hover'>
+                <div key={product.key} className='flex items-center justify-between gap-3 rounded-lg bg-surface-muted p-3 transition-colors hover:bg-surface-hover'>
                   <div className='flex min-w-0 items-center gap-3'>
                     <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-pill text-caption font-bold tabular-nums ${index === 0 ? 'bg-accent-subtle text-accent-ink' : 'bg-surface text-ink-secondary shadow-card'}`}>
                       {index + 1}
                     </span>
                     <div className='min-w-0'>
                       <h4 className='truncate text-body-sm font-bold text-ink'>{product.name}</h4>
-                      <p className='mt-0.5 text-caption tabular-nums text-ink-muted'>ຂາຍໄດ້ {product.quantity} ແກ້ວ</p>
+                      <p className='mt-0.5 text-caption tabular-nums text-ink-muted'>{product.category} · ຂາຍໄດ້ {product.quantity} ແກ້ວ</p>
                     </div>
                   </div>
                   <div className='shrink-0 pl-2 text-right'>

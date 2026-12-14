@@ -16,6 +16,7 @@ import {
   startOfLaoWeek,
   startOfLaoYear,
 } from '@/lib/dates';
+import { resolveOrderItemName } from '@/lib/orderDisplay';
 import { PAYMENT_METHODS, roundMoney } from '@/lib/orders';
 
 const laoDays = ['ອາທິດ', 'ຈັນ', 'ອັງຄານ', 'ພຸດ', 'ພະຫັດ', 'ສຸກ', 'ເສົາ'];
@@ -141,6 +142,7 @@ export async function GET(request: Request) {
       select: {
         quantity: true,
         price: true,
+        productId: true,
         productName: true,
         product: {
           select: {
@@ -151,12 +153,17 @@ export async function GET(request: Request) {
       },
     });
 
-    const productMap = new Map<string, { name: string; category: string; quantity: number; revenue: number }>();
+    const productMap = new Map<
+      string,
+      { key: string; name: string; category: string; quantity: number; revenue: number }
+    >();
     for (const item of orderItems) {
-      const name = item.productName || item.product?.name || 'ເມນູທົ່ວໄປ';
+      // ຈັດກຸ່ມຕາມ productId ເພື່ອບໍ່ໃຫ້ການປ່ຽນຊື່ແຕກຍອດ; ສິນຄ້າທີ່ຖືກລຶບໃຊ້ snapshot ເປັນ key
+      const name = item.product?.name || item.productName || 'ເມນູທົ່ວໄປ';
       const category = item.product?.category?.name ?? 'ທົ່ວໄປ';
-      const key = `${name}-${category}`;
-      const existing = productMap.get(key) ?? { name, category, quantity: 0, revenue: 0 };
+      const key = item.productId ?? `deleted:${item.productName || name}-${category}`;
+      const existing = productMap.get(key) ?? { key, name, category, quantity: 0, revenue: 0 };
+      if (item.product?.name) existing.name = item.product.name;
       existing.quantity += item.quantity;
       existing.revenue += item.price * item.quantity;
       productMap.set(key, existing);
@@ -239,7 +246,7 @@ export async function GET(request: Request) {
         cashierName: order.user?.name ?? null,
         category: Array.from(categories).join(', '),
         items: order.items.map((item) => ({
-          productName: item.productName || item.product?.name || 'ບໍ່ມີຊື່ເມນູ',
+          productName: resolveOrderItemName(item, 'ບໍ່ມີຊື່ເມນູ'),
           quantity: item.quantity,
           price: item.price,
         })),

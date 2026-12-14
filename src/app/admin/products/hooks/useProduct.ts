@@ -121,6 +121,8 @@ export function useProduct() {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.products }),
         queryClient.invalidateQueries({ queryKey: ['stats'] }),
+        // ບິນທີ່ cache ໄວ້ຕ້ອງໂຫຼດໃໝ່ ເພື່ອໃຫ້ product/category ກົງກັບສະຖານະຫຼ່າສຸດ
+        queryClient.invalidateQueries({ queryKey: ['orders'] }),
       ]);
     },
   });

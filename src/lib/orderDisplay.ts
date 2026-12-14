@@ -8,6 +8,14 @@ export const ORDER_STATUS_META: Record<OrderStatus, { label: string; tone: Badge
   CANCELLED: { label: 'ຍົກເລີກ', tone: 'danger' },
 };
 
+/** ชื่อรายการในบิล — ใช้ snapshot ก่อน แล้วค่อย fallback หา relation/ข้อความ */
+export function resolveOrderItemName(
+  item: { productName?: string | null; product?: { name: string } | null } | null | undefined,
+  fallback: string,
+): string {
+  return item?.productName || item?.product?.name || fallback;
+}
+
 /** ป้ายช่องทางชำระเงิน — ค่าเก่าที่ไม่ใช่ TRANSFER ถือเป็นเงินสด */
 export function paymentMethodBadge(method: string): { label: string; tone: BadgeTone } {
   return method === 'TRANSFER'

@@ -32,7 +32,7 @@ import {
   Textarea,
 } from '@/components/ui';
 import type { OrderFilters, OrderStatus, PaymentMethod } from '@/lib/api';
-import { ORDER_STATUS_META, paymentMethodBadge } from '@/lib/orderDisplay';
+import { ORDER_STATUS_META, paymentMethodBadge, resolveOrderItemName } from '@/lib/orderDisplay';
 import { useOrders } from './hooks/useOrders';
 
 const PAGE_SIZE = 20;
@@ -269,10 +269,7 @@ export default function AdminOrdersPage() {
                 <TBody>
                   {orders.orders.map((order) => {
                     const status = ORDER_STATUS_META[order.status];
-                    const firstItem =
-                      order.items[0]?.productName ||
-                      order.items[0]?.product?.name ||
-                      'ບໍ່ມີລາຍການ';
+                    const firstItem = resolveOrderItemName(order.items[0], 'ບໍ່ມີລາຍການ');
                     return (
                       <TR key={order.id}>
                         <TD className='whitespace-nowrap tabular-nums text-ink-muted'>{formatDateTime(order.createdAt)}</TD>
@@ -418,7 +415,7 @@ export default function AdminOrdersPage() {
                     <TR key={item.id}>
                       <TD>
                         <span className='block font-semibold text-ink'>
-                          {item.productName || item.product?.name || 'ລາຍການທີ່ຖືກລຶບ'}
+                          {resolveOrderItemName(item, 'ລາຍການທີ່ຖືກລຶບ')}
                         </span>
                         {item.product?.category?.name && (
                           <span className='text-caption text-ink-muted'>{item.product.category.name}</span>
