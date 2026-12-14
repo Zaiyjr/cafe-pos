@@ -269,7 +269,10 @@ export default function AdminOrdersPage() {
                 <TBody>
                   {orders.orders.map((order) => {
                     const status = ORDER_STATUS_META[order.status];
-                    const firstItem = order.items[0]?.product?.name ?? 'ບໍ່ມີລາຍການ';
+                    const firstItem =
+                      order.items[0]?.productName ||
+                      order.items[0]?.product?.name ||
+                      'ບໍ່ມີລາຍການ';
                     return (
                       <TR key={order.id}>
                         <TD className='whitespace-nowrap tabular-nums text-ink-muted'>{formatDateTime(order.createdAt)}</TD>
@@ -414,7 +417,9 @@ export default function AdminOrdersPage() {
                   {detail.items.map((item) => (
                     <TR key={item.id}>
                       <TD>
-                        <span className='block font-semibold text-ink'>{item.product?.name ?? 'ລາຍການທີ່ຖືກລຶບ'}</span>
+                        <span className='block font-semibold text-ink'>
+                          {item.productName || item.product?.name || 'ລາຍການທີ່ຖືກລຶບ'}
+                        </span>
                         {item.product?.category?.name && (
                           <span className='text-caption text-ink-muted'>{item.product.category.name}</span>
                         )}

@@ -141,6 +141,7 @@ export async function GET(request: Request) {
       select: {
         quantity: true,
         price: true,
+        productName: true,
         product: {
           select: {
             name: true,
@@ -152,7 +153,7 @@ export async function GET(request: Request) {
 
     const productMap = new Map<string, { name: string; category: string; quantity: number; revenue: number }>();
     for (const item of orderItems) {
-      const name = item.product?.name ?? 'ເມນູທົ່ວໄປ';
+      const name = item.productName || item.product?.name || 'ເມນູທົ່ວໄປ';
       const category = item.product?.category?.name ?? 'ທົ່ວໄປ';
       const key = `${name}-${category}`;
       const existing = productMap.get(key) ?? { name, category, quantity: 0, revenue: 0 };
@@ -209,6 +210,7 @@ export async function GET(request: Request) {
           select: {
             quantity: true,
             price: true,
+            productName: true,
             product: {
               select: {
                 name: true,
@@ -237,7 +239,7 @@ export async function GET(request: Request) {
         cashierName: order.user?.name ?? null,
         category: Array.from(categories).join(', '),
         items: order.items.map((item) => ({
-          productName: item.product?.name ?? 'ບໍ່ມີຊື່ເມນູ',
+          productName: item.productName || item.product?.name || 'ບໍ່ມີຊື່ເມນູ',
           quantity: item.quantity,
           price: item.price,
         })),

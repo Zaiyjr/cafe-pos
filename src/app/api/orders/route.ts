@@ -39,6 +39,7 @@ const orderListSelect = {
       id: true,
       quantity: true,
       price: true,
+      productName: true,
       product: { select: { id: true, name: true } },
     },
   },
@@ -196,13 +197,14 @@ export async function POST(req: Request) {
           const productIds = [...new Set(items.map((item) => item.productId))];
           const products = await tx.product.findMany({
             where: { id: { in: productIds }, tenantId: ctx.tenantId },
-            select: { id: true, price: true },
+            select: { id: true, name: true, price: true },
           });
           if (products.length !== productIds.length) {
             throw new Error('INVALID_ORDER_ITEMS');
           }
 
           const priceByProductId = new Map(products.map((product) => [product.id, product.price]));
+          const nameByProductId = new Map(products.map((product) => [product.id, product.name]));
           const totalAmount = roundMoney(
             items.reduce((sum, item) => sum + priceByProductId.get(item.productId)! * item.quantity, 0),
           );
@@ -237,6 +239,7 @@ export async function POST(req: Request) {
             data: items.map((item) => ({
               orderId: order.id,
               productId: item.productId,
+              productName: nameByProductId.get(item.productId)!,
               quantity: item.quantity,
               price: priceByProductId.get(item.productId)!,
             })),

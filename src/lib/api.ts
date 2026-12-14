@@ -21,6 +21,8 @@ export interface OrderItemSummary {
   id: string;
   quantity: number;
   price: number;
+  /** snapshot ຊື່ສິນຄ້າຕອນຂາຍ — ຍັງອ່ານໄດ້ເຖິງຈະລຶບສິນຄ້າ */
+  productName: string;
   product: { id: string; name: string } | null;
 }
 
