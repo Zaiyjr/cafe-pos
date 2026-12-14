@@ -5,8 +5,8 @@ import { usePos } from './hooks/usePos';
 import { PosCart } from '@/components/posCart';
 import { PosHeader } from '@/components/posHeader';
 import { useSession } from 'next-auth/react';
-import { Check, Plus, Search, X } from 'lucide-react';
-import { Badge, Button, EmptyState, Modal, Skeleton, SkeletonCard } from '@/components/ui';
+import { Banknote, Check, Plus, QrCode, Search, X } from 'lucide-react';
+import { Badge, Button, EmptyState, Input, Modal, Skeleton, SkeletonCard } from '@/components/ui';
 
 export default function PosPage() {
   const {
@@ -19,6 +19,13 @@ export default function PosPage() {
     getTotalPrice,
     isCheckoutModalOpen,
     checkoutStatus,
+    paymentMethod,
+    setPaymentMethod,
+    cashReceived,
+    setCashReceived,
+    changeAmount,
+    canConfirmPayment,
+    isSubmitting,
     openCheckoutModal,
     confirmPayment,
     closeCheckoutModal
@@ -62,12 +69,18 @@ export default function PosPage() {
     );
   }
 
+  const total = getTotalPrice();
+  const receivedAmount = cashReceived.trim() === '' ? 0 : Number(cashReceived);
+  const insufficientCash = paymentMethod === 'CASH' && Number.isFinite(receivedAmount) && receivedAmount < total;
+
   const modalTitle =
     checkoutStatus === 'success'
       ? 'ຊຳລະເງິນສຳເລັດ!'
       : checkoutStatus === 'error'
         ? 'ເກີດຂໍ້ຜິດພາດ'
-        : 'ສະແກນ QR Code ເພື່ອຊຳລະເງິນ';
+        : paymentMethod === 'CASH'
+          ? 'ຮັບເງິນສົດ'
+          : 'ສະແກນ QR Code ເພື່ອຊຳລະເງິນ';
 
   return (
     <div className='relative flex flex-col overflow-x-hidden bg-page font-sans text-ink md:h-screen md:flex-row md:overflow-hidden'>
@@ -177,37 +190,97 @@ export default function PosPage() {
               <Button variant='secondary' size='lg' className='flex-1' onClick={closeCheckoutModal}>
                 ຍົກເລີກ
               </Button>
-              <Button variant='primary' size='lg' className='flex-1' onClick={confirmPayment}>
-                ຮັບເງິນສຳເລັດ
+              <Button
+                variant='primary'
+                size='lg'
+                className='flex-1'
+                onClick={confirmPayment}
+                disabled={!canConfirmPayment}
+                loading={isSubmitting}
+              >
+                {paymentMethod === 'CASH' ? 'ຢືນຢັນຮັບເງິນ' : 'ຢືນຢັນຮັບໂອນ'}
               </Button>
             </>
           ) : undefined
         }
       >
         {checkoutStatus === 'scanning' && (
-          <div className='space-y-4 text-center'>
-            <p className='text-body-sm text-ink-muted'>
-              ກະລຸນາໃຫ້ລູກຄ້າສະແກນຄິວອານີ້ເພື່ອໂອນເງິນເຂົ້າບັນຊີຮ້ານ
-            </p>
-            <div className='rounded-lg bg-brand-subtle px-4 py-4'>
+          <div className='space-y-4'>
+            <div className='grid grid-cols-2 gap-2 rounded-lg bg-surface-muted p-1'>
+              <button
+                type='button'
+                onClick={() => setPaymentMethod('CASH')}
+                aria-pressed={paymentMethod === 'CASH'}
+                className={`inline-flex h-11 items-center justify-center gap-2 rounded-md text-body-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${paymentMethod === 'CASH' ? 'bg-surface text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'}`}
+              >
+                <Banknote size={18} />
+                ເງິນສົດ
+              </button>
+              <button
+                type='button'
+                onClick={() => setPaymentMethod('TRANSFER')}
+                aria-pressed={paymentMethod === 'TRANSFER'}
+                className={`inline-flex h-11 items-center justify-center gap-2 rounded-md text-body-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus ${paymentMethod === 'TRANSFER' ? 'bg-surface text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'}`}
+              >
+                <QrCode size={18} />
+                ໂອນ / QR
+              </button>
+            </div>
+
+            <div className='rounded-lg bg-brand-subtle px-4 py-4 text-center'>
               <span className='block text-caption font-bold uppercase tracking-wide text-brand-ink'>
                 ຍອດເງິນທີ່ຕ້ອງຊຳລະ
               </span>
               <span className='mt-1 block text-3xl font-bold tabular-nums text-brand-ink'>
-                {getTotalPrice().toLocaleString()} ກີບ
+                {total.toLocaleString()} ກີບ
               </span>
             </div>
-            <div className='mx-auto flex h-56 w-56 items-center justify-center rounded-xl border border-line bg-surface p-3 shadow-card'>
-              <img
-                src={`/QR.jpg?amount=${getTotalPrice()}`}
-                alt='Payment QR Code'
-                className='h-full w-full object-contain'
-              />
-            </div>
-            <p className='flex items-center justify-center gap-2 text-body-sm font-semibold text-warning-ink'>
-              <span className='inline-block h-2 w-2 animate-pulse rounded-pill bg-warning' />
-              ລະບົບກຳລັງລໍຖ້າການຢືນຢັນສະແກນ...
-            </p>
+
+            {paymentMethod === 'CASH' ? (
+              <div className='space-y-3'>
+                <Input
+                  label='ຮັບເງິນສົດ (ກີບ)'
+                  type='number'
+                  inputMode='numeric'
+                  min={0}
+                  step={1000}
+                  value={cashReceived}
+                  onChange={(event) => setCashReceived(event.target.value)}
+                  hint='ປ້ອນຍອດທີ່ຮັບຈາກລູກຄ້າ ເພື່ອຄິດເງິນທອນ'
+                />
+                <div className='flex items-center justify-between gap-2'>
+                  <button
+                    type='button'
+                    onClick={() => setCashReceived(String(total))}
+                    className='text-body-sm font-semibold text-brand-ink underline underline-offset-4 hover:text-brand-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+                  >
+                    ຮັບພໍດີ
+                  </button>
+                  <span className={`text-body-sm font-bold tabular-nums ${insufficientCash ? 'text-danger-ink' : 'text-success-ink'}`}>
+                    {insufficientCash
+                      ? `ຍັງຂາດ ${(total - receivedAmount).toLocaleString()} ກີບ`
+                      : `ເງິນທອນ ${changeAmount.toLocaleString()} ກີບ`}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <>
+                <p className='text-center text-body-sm text-ink-muted'>
+                  ກະລຸນາໃຫ້ລູກຄ້າສະແກນຄິວອານີ້ເພື່ອໂອນເງິນເຂົ້າບັນຊີຮ້ານ
+                </p>
+                <div className='mx-auto flex h-56 w-56 items-center justify-center rounded-xl border border-line bg-surface p-3 shadow-card'>
+                  <img
+                    src={`/QR.jpg?amount=${total}`}
+                    alt='Payment QR Code'
+                    className='h-full w-full object-contain'
+                  />
+                </div>
+                <p className='flex items-center justify-center gap-2 text-body-sm font-semibold text-warning-ink'>
+                  <span className='inline-block h-2 w-2 animate-pulse rounded-pill bg-warning' />
+                  ລະບົບກຳລັງລໍຖ້າການຢືນຢັນສະແກນ...
+                </p>
+              </>
+            )}
           </div>
         )}
 

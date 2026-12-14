@@ -59,6 +59,10 @@ model User {
   // 🔗 ຜູກກັບ Tenant (nullable ສຳລັບ Super Admin)
   tenantId  String?  
   tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  // 🧾 ບິນທີ່ເປັນພະນັກງານຂາຍ (cashier) ແລະ ບິນທີ່ພະນັກງານນີ້ຍົກເລີກ
+  orders        Order[] @relation("OrderCashier")
+  voidedOrders  Order[] @relation("OrderVoidedBy")
   
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -205,6 +209,21 @@ model Order {
   finalAmount   Float
   paymentMethod String      @default("CASH") 
   status        OrderStatus @default(COMPLETED)
+
+  // 💵 ການຮັບເງິນສົດ: ເກັບຍອດທີ່ຮັບມາ ແລະ ເງິນທອນ (null ສຳລັບ TRANSFER)
+  cashReceived  Float?
+  changeAmount  Float?
+
+  // 🧑‍💼 ພະນັກງານຂາຍ — nullable ເພື່ອບໍ່ໃຫ້ບິນເກົ່າພັງເມື່ອລຶບຜູ້ໃຊ້
+  userId        String?
+  user          User?       @relation("OrderCashier", fields: [userId], references: [id], onDelete: SetNull)
+
+  // 🚫 ການຍົກເລີກແບບ soft-void: ເກັບເຫດຜົນ ເວລາ ແລະ ຜູ້ກະທຳ
+  voidedAt      DateTime?
+  voidedById    String?
+  voidedBy      User?       @relation("OrderVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
+  voidReason    String?
+
   createdAt     DateTime    @default(now())
   updatedAt     DateTime    @updatedAt
   items         OrderItem[]
@@ -215,6 +234,9 @@ model Order {
   @@unique([orderNumber, tenantId])
   @@index([tenantId])
   @@index([createdAt])
+  @@index([tenantId, createdAt(sort: Desc)])
+  @@index([tenantId, status, createdAt])
+  @@index([userId])
 }
 
 // ==========================================

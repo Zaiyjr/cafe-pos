@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useCartStore } from "@/store/useCartStore";
-import { useToastStore } from "@/store/useToastStore";
 import { useUiStore } from "@/store/useUiStore";
-import { api, queryKeys, type Product, type Category } from "@/lib/api";
+import { api, queryKeys, type Product, type Category, type PaymentMethod } from "@/lib/api";
 
 export function usePos() {
   const queryClient = useQueryClient();
@@ -26,9 +25,17 @@ export function usePos() {
   const checkoutStatus = useUiStore((state) => state.checkoutStatus);
   const setIsCheckoutModalOpen = useUiStore((state) => state.setCheckoutOpen);
   const setCheckoutStatus = useUiStore((state) => state.setCheckoutStatus);
-  const pushToast = useToastStore((state) => state.push);
   const { cart, addToCart, updateQuantity, getTotalPrice, clearCart, setScope } =
     useCartStore();
+
+  // ການຊຳລະເງິນ: ເງິນສົດ (ຮັບ/ທອນ) ຫຼື ໂອນຜ່ານ QR
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
+  const [cashReceived, setCashReceived] = useState("");
+  const total = getTotalPrice();
+  const receivedAmount = cashReceived.trim() === "" ? 0 : Number(cashReceived);
+  const changeAmount = Number.isFinite(receivedAmount) ? Math.max(0, receivedAmount - total) : 0;
+  const canConfirmPayment =
+    cart.length > 0 && (paymentMethod === "TRANSFER" || (Number.isFinite(receivedAmount) && receivedAmount >= total));
 
   // ผูกตะกร้ากับร้าน+ผู้ใช้ปัจจุบันเสมอ (เปลี่ยนบัญชี/ร้าน = โหลดตะกร้าของขอบเขตนั้นแทน)
   const { data: session } = useSession();
@@ -39,37 +46,44 @@ export function usePos() {
     setScope(cartScopeKey);
   }, [cartScopeKey, setScope]);
 
-  // Products/Categories โหลดผ่าน TanStack Query ด้านบนแล้ว
-
-  // 🚀 1. ຟັງຊັນຕອນກົດ Checkout ຢູ່ໜ້າຕະກ້າ: ໃຫ້ເປີດໜ້າຕ່າງ QR Code ຂຶ້ນມາກ່ອນ
+  // 🚀 1. ຕອນກົດ Checkout: ເປີດໜ້າຕ່າງຮັບເງິນ (default ເງິນສົດພໍດີ)
   const openCheckoutModal = () => {
     if (cart.length === 0) return;
+    setPaymentMethod("CASH");
+    setCashReceived(String(getTotalPrice()));
     setCheckoutStatus("scanning");
     setIsCheckoutModalOpen(true);
   };
 
-  // mutation เดียวสำหรับส่งออเดอร์ (ทั้ง modal และ handleCheckout ใช้ร่วมกัน)
+  // mutation เดียวสำหรับส่งออเดอร์ — server ຄິດໄລ່ລາຄາ ແລະ ເງິນທອນເອງ
   const submitOrderMutation = useMutation({
-    mutationFn: () =>
-      api.post("/api/orders", {
+    mutationFn: (payload: { paymentMethod: PaymentMethod; cashReceived?: number }) =>
+      api.post<{ success: boolean }>("/api/orders", {
         items: cart.map((item) => ({
           productId: item.id,
           quantity: item.quantity,
-          price: item.price,
         })),
-        totalAmount: getTotalPrice(),
+        paymentMethod: payload.paymentMethod,
+        cashReceived: payload.cashReceived,
       }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["stats"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["stats"] }),
+        queryClient.invalidateQueries({ queryKey: ["orders"] }),
+      ]);
     },
   });
 
-  // 🚀 2. ຟັງຊັນຢືນຢັນການຈ່າຍເງິນ (ຕອນພະນັກງານກົດ "ຢືນຢັນການຮັບເງິນ/ສະແກນສຳເລັດ")
+  // 🚀 2. ຢືນຢັນການຮັບເງິນ — ກວດເງິນສົດພໍກ່ອນສົ່ງ API
   const confirmPayment = async () => {
+    if (!canConfirmPayment) return;
     try {
-      await submitOrderMutation.mutateAsync();
+      await submitOrderMutation.mutateAsync({
+        paymentMethod,
+        cashReceived: paymentMethod === "CASH" ? receivedAmount : undefined,
+      });
       setCheckoutStatus("success");
-      clearCart(); // ລ້າງຕະກ້າ
+      clearCart();
     } catch (error) {
       console.error("Checkout error:", error);
       setCheckoutStatus("error");
@@ -79,20 +93,8 @@ export function usePos() {
   const closeCheckoutModal = () => {
     setIsCheckoutModalOpen(false);
     setCheckoutStatus("idle");
-  };
-
-  // 2. Logic ຕອນກົດຊຳລະເງິນ (Checkout) — ใช้ mutation เดียวกับ confirmPayment
-  const handleCheckout = async () => {
-    if (cart.length === 0) return;
-
-    try {
-      await submitOrderMutation.mutateAsync();
-      pushToast("ບັນທຶກອໍເດີ້ ແລະ ອອກໃບບິນສຳເລັດ!", "success");
-      clearCart(); // ລ້າງຕະກ້າເມື່ອຈ່າຍເງິນແລ້ວ
-    } catch (error) {
-      console.error("Checkout error:", error);
-      pushToast("ມີຂໍ້ຜິດພາດໃນການຊຳລະເງິນ", "error");
-    }
+    setPaymentMethod("CASH");
+    setCashReceived("");
   };
 
   // 🚀 Return logic ທັງໝົດ ແລະ categories ອອກໄປໃຫ້ UI ໃຊ້
@@ -106,7 +108,13 @@ export function usePos() {
     addToCart,
     updateQuantity,
     getTotalPrice,
-    handleCheckout,
+    paymentMethod,
+    setPaymentMethod,
+    cashReceived,
+    setCashReceived,
+    changeAmount,
+    canConfirmPayment,
+    isSubmitting: submitOrderMutation.isPending,
 
     openCheckoutModal,
     confirmPayment,
