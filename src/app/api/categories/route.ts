@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireTenantId, requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
+import { requireTenantId, requirePermission, PERMISSIONS, tenantErrorResponse } from '@/lib/tenant';
+import { getErrorMessage } from '@/lib/errors';
 
 // GET: ດຶງປະເພດສິນຄ້າທັງໝົດ ຂອງ tenant
 export async function GET() {
@@ -12,10 +13,9 @@ export async function GET() {
       orderBy: { name: 'asc' },
     });
     return NextResponse.json(categories, { status: 200 });
-  } catch (error: any) {
-    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
-      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
-    }
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
     console.error('❌ GET_CATEGORIES_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດດຶງຂໍ້ມູນປະເພດສິນຄ້າໄດ້' }, { status: 500 });
   }
@@ -42,16 +42,12 @@ export async function POST(req: Request) {
     });
     
     return NextResponse.json(newCategory, { status: 201 });
-  } catch (error: any) {
-    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
-      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
-    }
-    if (error.message === 'FORBIDDEN') {
-      return forbiddenResponse();
-    }
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
     console.error('❌ POST_CATEGORY_ERROR:', error);
     return NextResponse.json(
-      { error: error.message || 'ເກີດຂໍ້ຜິດພາດໃນການບັນທຶກ' }, 
+      { error: getErrorMessage(error) || 'ເກີດຂໍ້ຜິດພາດໃນການບັນທຶກ' },
       { status: 500 }
     );
   }

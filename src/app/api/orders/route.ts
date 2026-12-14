@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
+import { requirePermission, PERMISSIONS, tenantErrorResponse } from '@/lib/tenant';
 import { parseRangeBoundary } from '@/lib/dates';
+import { getErrorMessage } from '@/lib/errors';
 import {
   MAX_ITEM_QUANTITY,
   ORDER_NUMBER_ATTEMPTS,
@@ -119,14 +120,9 @@ export async function GET(request: Request) {
         totalPages: Math.ceil(total / pageSize),
       },
     });
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : '';
-    if (message === 'UNAUTHORIZED' || message === 'NO_TENANT') {
-      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
-    }
-    if (message === 'FORBIDDEN') {
-      return forbiddenResponse();
-    }
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
     console.error('LIST_ORDERS_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດດຶງລາຍການບິນໄດ້' }, { status: 500 });
   }
@@ -281,14 +277,10 @@ export async function POST(req: Request) {
 
     console.error('CREATE_ORDER_ERROR: order number collision retries exhausted');
     return NextResponse.json({ error: 'ບໍ່ສາມາດສ້າງເລກບິນທີ່ບໍ່ຊ້ຳໄດ້' }, { status: 500 });
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : '';
-    if (message === 'UNAUTHORIZED' || message === 'NO_TENANT') {
-      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
-    }
-    if (message === 'FORBIDDEN') {
-      return forbiddenResponse();
-    }
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
+    const message = getErrorMessage(error);
     if (message === 'INVALID_ORDER_ITEMS') {
       return NextResponse.json({ error: 'ມີສິນຄ້າທີ່ບໍ່ເປັນຂອງຮ້ານຫຼືບໍ່ມີຢູ່ໃນລະບົບ' }, { status: 400 });
     }

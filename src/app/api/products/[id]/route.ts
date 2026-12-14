@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requirePermission, PERMISSIONS, categoryBelongsToTenant, forbiddenResponse } from '@/lib/tenant';
+import { requirePermission, PERMISSIONS, categoryBelongsToTenant, tenantErrorResponse } from '@/lib/tenant';
+import { getErrorMessage } from '@/lib/errors';
 import { serializeProduct } from '@/lib/products';
 import { parsePositiveMoney } from '@/lib/money';
 
@@ -41,13 +42,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     });
 
     return NextResponse.json(serializeProduct(updatedProduct), { status: 200 });
-  } catch (error: any) {
-    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
-      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
-    }
-    if (error.message === 'FORBIDDEN') {
-      return forbiddenResponse();
-    }
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
     console.error('❌ UPDATE_PRODUCT_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດແກ້ໄຂຂໍ້ມູນສິນຄ້າໄດ້' }, { status: 500 });
   }
@@ -84,14 +81,10 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     });
 
     return NextResponse.json({ message: 'ລົບສິນຄ້າສຳເລັດ' }, { status: 200 });
-  } catch (error: any) {
-    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
-      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
-    }
-    if (error.message === 'FORBIDDEN') {
-      return forbiddenResponse();
-    }
-    if (error.message === 'PRODUCT_NOT_FOUND') {
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
+    if (getErrorMessage(error) === 'PRODUCT_NOT_FOUND') {
       return NextResponse.json({ error: 'ບໍ່ພົບສິນຄ້າ' }, { status: 404 });
     }
     console.error('❌ DELETE_PRODUCT_ERROR:', error);

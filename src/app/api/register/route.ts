@@ -89,7 +89,7 @@ export async function POST(req: Request) {
       tenantId: result.tenant.id
     }, { status: 201 });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('REGISTER_ERROR:', error);
     return NextResponse.json({ error: 'ເກີດຂໍ້ຜິດພາດໃນການລົງທະບຽນ' }, { status: 500 });
   }

@@ -134,6 +134,7 @@ export default function PosPage() {
                     className='group flex flex-col overflow-hidden rounded-xl border border-line bg-surface text-left shadow-card transition hover:border-line-strong hover:shadow-pop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus active:scale-[0.99]'
                   >
                     <div className='relative h-44 w-full overflow-hidden bg-surface-muted'>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- ຮູບສິນຄ້າເປັນ URL ພາຍນອກ ບໍ່ໄດ້ຕັ້ງ remotePatterns */}
                       <img
                         src={product.image || 'https://placehold.co/400x300?text=No+Image'}
                         alt={product.name}
@@ -273,6 +274,7 @@ export default function PosPage() {
                   ກະລຸນາໃຫ້ລູກຄ້າສະແກນຄິວອານີ້ເພື່ອໂອນເງິນເຂົ້າບັນຊີຮ້ານ
                 </p>
                 <div className='mx-auto flex h-56 w-56 items-center justify-center rounded-xl border border-line bg-surface p-3 shadow-card'>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- QR ຖືກສ້າງແບບ dynamic ຕາມຍອດເງິນ */}
                   <img
                     src={`/QR.jpg?amount=${total}`}
                     alt='Payment QR Code'

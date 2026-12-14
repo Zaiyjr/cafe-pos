@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
+import { requirePermission, PERMISSIONS, tenantErrorResponse } from '@/lib/tenant';
 import { orderDetailSelect, serializeOrderDetail } from '@/lib/orders';
 
 const MAX_REASON_LENGTH = 300;
@@ -65,14 +65,9 @@ export async function POST(
     });
 
     return NextResponse.json({ success: true, order: order ? serializeOrderDetail(order) : null });
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : '';
-    if (message === 'UNAUTHORIZED' || message === 'NO_TENANT') {
-      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
-    }
-    if (message === 'FORBIDDEN') {
-      return forbiddenResponse();
-    }
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
     console.error('VOID_ORDER_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດຍົກເລີກບິນໄດ້' }, { status: 500 });
   }

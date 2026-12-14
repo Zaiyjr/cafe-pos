@@ -3,6 +3,7 @@
 import { auth } from '@/auth';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getErrorMessage } from '@/lib/errors';
 
 export interface TenantContext {
   tenantId: string;
@@ -118,4 +119,19 @@ export function unauthorizedResponse(message = 'ບໍ່ມີສິດເຂ�
 
 export function forbiddenResponse(message = 'ບໍ່ມີສິດດຳເນີນການ') {
   return NextResponse.json({ error: message }, { status: 403 });
+}
+
+/**
+ * ແປງ error ຈາກ requireTenantId/requirePermission ເປັນ response ມາດຕະຖານ
+ * ຄືນ null ຖ້າເປັນ error ອື່ນ ເພື່ອໃຫ້ route ຈັດການຕໍ່
+ */
+export function tenantErrorResponse(error: unknown): NextResponse | null {
+  const message = getErrorMessage(error);
+  if (message === 'UNAUTHORIZED' || message === 'NO_TENANT') {
+    return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
+  }
+  if (message === 'FORBIDDEN') {
+    return forbiddenResponse();
+  }
+  return null;
 }

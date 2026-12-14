@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
+import { requirePermission, PERMISSIONS, tenantErrorResponse } from '@/lib/tenant';
 import { orderDetailSelect, serializeOrderDetail } from '@/lib/orders';
 
 /** GET /api/orders/[id] — ລາຍລະອຽດບິນ; ບິນຂອງ tenant ອື່ນຕອບ 404 */
@@ -26,14 +26,9 @@ export async function GET(
     }
 
     return NextResponse.json(serializeOrderDetail(order));
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : '';
-    if (message === 'UNAUTHORIZED' || message === 'NO_TENANT') {
-      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
-    }
-    if (message === 'FORBIDDEN') {
-      return forbiddenResponse();
-    }
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
     console.error('GET_ORDER_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດດຶງຂໍ້ມູນບິນໄດ້' }, { status: 500 });
   }
