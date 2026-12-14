@@ -24,6 +24,7 @@ export function roundMoney(value: number): number {
   const scaled = Number(`${abs}e2`);
   // ຄ່າຕ່ຳກວ່າ 1e-6 ຈະຖືກ stringify ເປັນ exponential (1e-7) ເຮັດໃຫ້ e2 ໃຊ້ບໍ່ໄດ້
   const rounded = Number.isFinite(scaled) ? Math.round(scaled) : Math.round(abs * 100);
+  if (rounded === 0) return 0;
   return value < 0 ? -(rounded / 100) : rounded / 100;
 }
 
