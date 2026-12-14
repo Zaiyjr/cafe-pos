@@ -39,6 +39,7 @@ const orderListSelect = {
       id: true,
       quantity: true,
       price: true,
+      productName: true,
       product: { select: { id: true, name: true } },
     },
   },
@@ -196,15 +197,15 @@ export async function POST(req: Request) {
           const productIds = [...new Set(items.map((item) => item.productId))];
           const products = await tx.product.findMany({
             where: { id: { in: productIds }, tenantId: ctx.tenantId },
-            select: { id: true, price: true },
+            select: { id: true, name: true, price: true },
           });
           if (products.length !== productIds.length) {
             throw new Error('INVALID_ORDER_ITEMS');
           }
 
-          const priceByProductId = new Map(products.map((product) => [product.id, product.price]));
+          const productById = new Map(products.map((product) => [product.id, product]));
           const totalAmount = roundMoney(
-            items.reduce((sum, item) => sum + priceByProductId.get(item.productId)! * item.quantity, 0),
+            items.reduce((sum, item) => sum + productById.get(item.productId)!.price * item.quantity, 0),
           );
 
           let cashReceived: number | null = null;
@@ -234,12 +235,16 @@ export async function POST(req: Request) {
           });
 
           await tx.orderItem.createMany({
-            data: items.map((item) => ({
-              orderId: order.id,
-              productId: item.productId,
-              quantity: item.quantity,
-              price: priceByProductId.get(item.productId)!,
-            })),
+            data: items.map((item) => {
+              const product = productById.get(item.productId)!;
+              return {
+                orderId: order.id,
+                productId: item.productId,
+                productName: product.name,
+                quantity: item.quantity,
+                price: product.price,
+              };
+            }),
           });
 
           return order;
@@ -267,6 +272,10 @@ export async function POST(req: Request) {
     }
     if (message === 'INSUFFICIENT_CASH') {
       return NextResponse.json({ error: 'ເງິນສົດທີ່ຮັບມາບໍ່ພຽງພໍ' }, { status: 400 });
+    }
+    // ສິນຄ້າຖືກລຶບລະຫວ່າງ checkout — ໃຫ້ client ໂຫຼດຕະກ້າໃໝ່
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return NextResponse.json({ error: 'ສິນຄ້າໃນຕະກ້າຖືກລຶບ ກະລຸນາໂຫຼດໜ້າໃໝ່' }, { status: 409 });
     }
     console.error('CREATE_ORDER_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດບັນທຶກອໍເດີ້ໄດ້' }, { status: 500 });

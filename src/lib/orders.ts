@@ -46,6 +46,7 @@ export const orderDetailSelect = {
       id: true,
       quantity: true,
       price: true,
+      productName: true,
       createdAt: true,
       product: {
         select: {

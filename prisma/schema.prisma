@@ -248,12 +248,18 @@ model OrderItem {
   orderId   String   // 🔗 ຜູກກັບ id (cuid) ຂອງ Order
   order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   
-  productId String   // 🔗 ຜູກກັບ id (cuid) ຂອງ Product
-  product   Product  @relation(fields: [productId], references: [id])
-  
+  productId String?  // 🔗 ຜູກກັບ id (cuid) ຂອງ Product — null ເມື່ອສິນຄ້າຖືກລຶບ
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  // snapshot ຊື່ສິນຄ້າຕອນຂາຍ — ບິນເກົ່າຍັງອ່ານຊື່ໄດ້ເຖິງຈະລຶບສິນຄ້າ
+  productName String @default("")
+
   quantity  Int
   price     Float    
   createdAt DateTime @default(now())
+
+  @@index([orderId])
+  @@index([productId])
 }
 
 enum OrderStatus {
