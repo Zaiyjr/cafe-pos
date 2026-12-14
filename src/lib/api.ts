@@ -74,9 +74,37 @@ export interface OrderFilters {
   to?: string;
 }
 
+export interface TenantUser {
+  id: string;
+  name: string;
+  email: string;
+  roleId: string | null;
+  role: { id: string; name: string; isDefault: boolean } | null;
+  isSuperAdmin: boolean;
+  createdAt: string;
+}
+
+export interface TenantRole {
+  id: string;
+  name: string;
+  description: string | null;
+  isDefault: boolean;
+  permissions: string[];
+  userCount?: number;
+}
+
+export interface PermissionItem {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
 export const queryKeys = {
   products: ['products'] as const,
   categories: ['categories'] as const,
+  users: ['users'] as const,
+  roles: ['roles'] as const,
+  permissions: ['permissions'] as const,
   stats: (params: { period: string; historyPeriod: string; selectedDate?: string; selectedMonth?: string }) =>
     ['stats', params.period, params.historyPeriod, params.selectedDate ?? '', params.selectedMonth ?? ''] as const,
   orders: (filters: OrderFilters) => ['orders', filters] as const,
