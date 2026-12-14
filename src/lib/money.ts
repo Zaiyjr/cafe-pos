@@ -19,8 +19,13 @@ export function toMoneyNumber(value: MoneyValue): number {
 
 /** ປັດເງິນເປັນ 2 ຕຳແໜ່ງກ່ອນບັນທຶກ/ສະແດງ (ຫຼີກເວັ້ນ float rounding error ເຊັ່ນ 1.005) */
 export function roundMoney(value: number): number {
-  if (!Number.isFinite(value)) return 0;
-  return Number(`${Math.round(Number(`${value}e2`))}e-2`);
+  if (!Number.isFinite(value)) return value;
+  const abs = Math.abs(value);
+  const scaled = Number(`${abs}e2`);
+  // ຄ່າຕ່ຳກວ່າ 1e-6 ຈະຖືກ stringify ເປັນ exponential (1e-7) ເຮັດໃຫ້ e2 ໃຊ້ບໍ່ໄດ້
+  const rounded = Number.isFinite(scaled) ? Math.round(scaled) : Math.round(abs * 100);
+  if (rounded === 0) return 0;
+  return value < 0 ? -(rounded / 100) : rounded / 100;
 }
 
 /** ກວດ ແລະ ປັດຄ່າເງິນທີ່ຕ້ອງ > 0 ແລະ ບໍ່ເກີນ DECIMAL(12, 2) */
@@ -36,6 +41,6 @@ export function parsePositiveMoney(input: unknown): number | null {
 
   if (!Number.isFinite(raw)) return null;
   const rounded = roundMoney(raw);
-  if (rounded <= 0 || rounded > MAX_MONEY_AMOUNT) return null;
+  if (!Number.isFinite(rounded) || rounded <= 0 || rounded > MAX_MONEY_AMOUNT) return null;
   return rounded;
 }
