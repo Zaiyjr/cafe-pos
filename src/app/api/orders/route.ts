@@ -8,8 +8,10 @@ import {
   generateOrderNumber,
   isPaymentMethod,
   isUniqueOrderNumberError,
-  roundMoney,
+  serializeOrderAmounts,
+  serializeOrderListItem,
 } from '@/lib/orders';
+import { roundMoney, toMoneyNumber } from '@/lib/money';
 
 const ORDER_STATUSES = ['PENDING', 'COMPLETED', 'CANCELLED'] as const;
 type OrderStatusParam = (typeof ORDER_STATUSES)[number];
@@ -108,7 +110,7 @@ export async function GET(request: Request) {
     ]);
 
     return NextResponse.json({
-      data: orders,
+      data: orders.map(serializeOrderListItem),
       meta: {
         page,
         pageSize,
@@ -205,7 +207,10 @@ export async function POST(req: Request) {
 
           const productById = new Map(products.map((product) => [product.id, product]));
           const totalAmount = roundMoney(
-            items.reduce((sum, item) => sum + productById.get(item.productId)!.price * item.quantity, 0),
+            items.reduce(
+              (sum, item) => sum + toMoneyNumber(productById.get(item.productId)!.price) * item.quantity,
+              0,
+            ),
           );
 
           let cashReceived: number | null = null;
@@ -242,7 +247,7 @@ export async function POST(req: Request) {
                 productId: item.productId,
                 productName: product.name,
                 quantity: item.quantity,
-                price: product.price,
+                price: toMoneyNumber(product.price),
               };
             }),
           });
@@ -250,7 +255,10 @@ export async function POST(req: Request) {
           return order;
         });
 
-        return NextResponse.json({ success: true, order: newOrder }, { status: 201 });
+        return NextResponse.json(
+          { success: true, order: serializeOrderAmounts(newOrder) },
+          { status: 201 },
+        );
       } catch (error: unknown) {
         if (isUniqueOrderNumberError(error)) continue;
         throw error;

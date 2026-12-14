@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
-import { orderDetailSelect } from '@/lib/orders';
+import { orderDetailSelect, serializeOrderDetail } from '@/lib/orders';
 
 const MAX_REASON_LENGTH = 300;
 
@@ -64,7 +64,7 @@ export async function POST(
       select: orderDetailSelect,
     });
 
-    return NextResponse.json({ success: true, order });
+    return NextResponse.json({ success: true, order: order ? serializeOrderDetail(order) : null });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : '';
     if (message === 'UNAUTHORIZED' || message === 'NO_TENANT') {
