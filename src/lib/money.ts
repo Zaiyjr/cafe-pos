@@ -17,9 +17,10 @@ export function toMoneyNumber(value: MoneyValue): number {
   return toNullableMoneyNumber(value) ?? 0;
 }
 
-/** ປັດເງິນເປັນ 2 ຕຳແໜ່ງກ່ອນບັນທຶກ/ສະແດງ */
+/** ປັດເງິນເປັນ 2 ຕຳແໜ່ງກ່ອນບັນທຶກ/ສະແດງ (ຫຼີກເວັ້ນ float rounding error ເຊັ່ນ 1.005) */
 export function roundMoney(value: number): number {
-  return Math.round(value * 100) / 100;
+  if (!Number.isFinite(value)) return 0;
+  return Number(`${Math.round(Number(`${value}e2`))}e-2`);
 }
 
 /** ກວດ ແລະ ປັດຄ່າເງິນທີ່ຕ້ອງ > 0 ແລະ ບໍ່ເກີນ DECIMAL(12, 2) */
