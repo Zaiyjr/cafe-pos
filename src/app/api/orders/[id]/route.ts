@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requirePermission, PERMISSIONS, forbiddenResponse } from '@/lib/tenant';
+import { orderDetailSelect } from '@/lib/orders';
 
 /** GET /api/orders/[id] — ລາຍລະອຽດບິນ; ບິນຂອງ tenant ອື່ນຕອບ 404 */
 export async function GET(
@@ -17,40 +18,7 @@ export async function GET(
 
     const order = await prisma.order.findFirst({
       where: { id, tenantId },
-      select: {
-        id: true,
-        orderNumber: true,
-        status: true,
-        paymentMethod: true,
-        totalAmount: true,
-        discount: true,
-        finalAmount: true,
-        cashReceived: true,
-        changeAmount: true,
-        createdAt: true,
-        updatedAt: true,
-        voidedAt: true,
-        voidReason: true,
-        user: { select: { id: true, name: true } },
-        voidedBy: { select: { id: true, name: true } },
-        items: {
-          orderBy: { createdAt: 'asc' as const },
-          select: {
-            id: true,
-            quantity: true,
-            price: true,
-            createdAt: true,
-            product: {
-              select: {
-                id: true,
-                name: true,
-                price: true,
-                category: { select: { id: true, name: true } },
-              },
-            },
-          },
-        },
-      },
+      select: orderDetailSelect,
     });
 
     if (!order) {

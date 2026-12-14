@@ -16,7 +16,7 @@ export function FormField({ label, hint, error, htmlFor, className, children }: 
   return (
     <div className={className}>
       {label && (
-        <label htmlFor={htmlFor} className='mb-1.5 block text-caption font-semibold uppercase tracking-wide text-ink-muted'>
+        <label htmlFor={htmlFor} className='mb-1.5 block text-caption font-semibold text-ink-muted'>
           {label}
         </label>
       )}

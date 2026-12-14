@@ -11,8 +11,6 @@ import {
 } from '@/lib/api';
 import { useToastStore } from '@/store/useToastStore';
 
-const PAGE_SIZE = 20;
-
 function buildQuery(filters: OrderFilters): string {
   const params = new URLSearchParams();
   params.set('page', String(filters.page));
@@ -67,7 +65,7 @@ export function useOrders(filters: OrderFilters) {
 
   return {
     orders: ordersQuery.data?.data ?? [],
-    meta: ordersQuery.data?.meta ?? { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 0 },
+    meta: ordersQuery.data?.meta ?? { page: 1, pageSize: filters.pageSize, total: 0, totalPages: 0 },
     isLoading: ordersQuery.isLoading,
     isFetching: ordersQuery.isFetching,
     error: ordersQuery.error instanceof Error ? ordersQuery.error.message : null,
@@ -79,6 +77,5 @@ export function useOrders(filters: OrderFilters) {
     isDetailLoading: detailQuery.isLoading,
     voidOrder,
     isVoiding: voidMutation.isPending,
-    pageSize: PAGE_SIZE,
   };
 }

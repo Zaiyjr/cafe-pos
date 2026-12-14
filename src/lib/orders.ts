@@ -23,6 +23,42 @@ export function generateOrderNumber(date: Date = new Date()): string {
   return `CAF-${day}-${suffix}`;
 }
 
+/** select กลางของรายละเอียดบิล — ใช้ร่วมกันระหว่าง GET detail กับ void */
+export const orderDetailSelect = {
+  id: true,
+  orderNumber: true,
+  status: true,
+  paymentMethod: true,
+  totalAmount: true,
+  discount: true,
+  finalAmount: true,
+  cashReceived: true,
+  changeAmount: true,
+  createdAt: true,
+  updatedAt: true,
+  voidedAt: true,
+  voidReason: true,
+  user: { select: { id: true, name: true } },
+  voidedBy: { select: { id: true, name: true } },
+  items: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      quantity: true,
+      price: true,
+      createdAt: true,
+      product: {
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          category: { select: { id: true, name: true } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.OrderSelect;
+
 export function isUniqueOrderNumberError(error: unknown): boolean {
   if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
     return false;

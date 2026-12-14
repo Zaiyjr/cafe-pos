@@ -1,8 +1,7 @@
 'use client';
 import { useState } from 'react';
-import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { api, queryKeys } from '@/lib/api';
+import { api, queryKeys, type OrderStatus } from '@/lib/api';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { useSession } from 'next-auth/react';
 import {
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   Badge,
+  ButtonLink,
   Card,
   EmptyState,
   Input,
@@ -32,15 +32,14 @@ import {
   THead,
   TH,
   TR,
-  type BadgeTone,
 } from '@/components/ui';
+import { ORDER_STATUS_META, paymentMethodBadge } from '@/lib/orderDisplay';
 
 interface TopProduct { name: string; quantity: number; revenue: number; }
-type DashboardOrderStatus = 'PENDING' | 'COMPLETED' | 'CANCELLED';
 interface RecentOrder {
   id: string;
   orderNumber: string;
-  status: DashboardOrderStatus;
+  status: OrderStatus;
   paymentMethod: string;
   finalAmount: number;
   createdAt: string;
@@ -72,11 +71,6 @@ const EMPTY_STATS: StatsResponse = {
   recentOrders: [],
 };
 
-const STATUS_BADGE: Record<DashboardOrderStatus, { label: string; tone: BadgeTone }> = {
-  PENDING: { label: 'ລໍຖ້າ', tone: 'warning' },
-  COMPLETED: { label: 'ສຳເລັດ', tone: 'success' },
-  CANCELLED: { label: 'ຍົກເລີກ', tone: 'danger' },
-};
 
 const summaryCards: {
   key: keyof StatsResponse['summary'];
@@ -108,9 +102,9 @@ export default function AdminDashboardPage() {
   const [historyFilter, setHistoryFilter] = useState('daily');
   const [customDate, setCustomDate] = useState('');
   const [customMonth, setCustomMonth] = useState('');
-  const brandColor = 'var(--color-coffee-600)';
-  const gridColor = 'var(--color-coffee-200)';
-  const tickColor = 'var(--color-neutral-600)';
+  const brandColor = 'var(--color-brand)';
+  const gridColor = 'var(--color-line)';
+  const tickColor = 'var(--color-ink-muted)';
 
   const statsQuery = useQuery({
     queryKey: queryKeys.stats({
@@ -162,13 +156,14 @@ export default function AdminDashboardPage() {
               <option value='yearly'>ສະຖິຕິປີນີ້</option>
             </Select>
           </div>
-          <Link
+          <ButtonLink
             href='/admin/orders'
-            className='inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md border border-line-strong bg-surface px-4 text-body-sm font-semibold text-ink transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+            variant='secondary'
+            size='md'
+            leftIcon={<ReceiptText size={20} />}
           >
-            <ReceiptText size={18} />
             ຈັດການບິນ
-          </Link>
+          </ButtonLink>
         </div>
       </div>
 
@@ -187,7 +182,7 @@ export default function AdminDashboardPage() {
                   {card.caption && <p className='mt-1 text-caption text-ink-muted'>{card.caption}</p>}
                 </div>
                 <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${card.tileClass}`}>
-                  <Icon size={22} />
+                  <Icon size={20} />
                 </span>
               </div>
             </Card>
@@ -289,7 +284,7 @@ export default function AdminDashboardPage() {
                 </THead>
                 <TBody>
                   {data.recentOrders?.map((order) => {
-                    const status = STATUS_BADGE[order.status];
+                    const status = ORDER_STATUS_META[order.status];
                     return (
                       <TR key={order.id}>
                         <TD className='whitespace-nowrap font-medium tabular-nums text-ink-muted'>
@@ -330,7 +325,7 @@ export default function AdminDashboardPage() {
                   {(!data.recentOrders || data.recentOrders.length === 0) && (
                     <TR>
                       <TD colSpan={6}>
-                        <EmptyState icon={<SearchX size={26} />} title='ບໍ່ມີປະຫວັດການຂາຍໃນຊ່ວງເວລານີ້' className='py-8' />
+                        <EmptyState icon={<SearchX size={24} />} title='ບໍ່ມີປະຫວັດການຂາຍໃນຊ່ວງເວລານີ້' className='py-8' />
                       </TD>
                     </TR>
                   )}
@@ -346,7 +341,7 @@ export default function AdminDashboardPage() {
               <Wallet size={20} className='text-brand-ink' /> ຊ່ອງທາງຊຳລະເງິນ
             </h3>
             {data.paymentBreakdown.length === 0 ? (
-              <EmptyState icon={<Wallet size={26} />} title='ຍັງບໍ່ມີການຊຳລະໃນຊ່ວງນີ້' className='py-8' />
+              <EmptyState icon={<Wallet size={24} />} title='ຍັງບໍ່ມີການຊຳລະໃນຊ່ວງນີ້' className='py-8' />
             ) : (
               <div className='space-y-4'>
                 {data.paymentBreakdown.map((row) => {
@@ -355,7 +350,7 @@ export default function AdminDashboardPage() {
                   return (
                     <div key={row.method}>
                       <div className='mb-1.5 flex items-center justify-between gap-2'>
-                        <Badge tone={isTransfer ? 'info' : 'neutral'}>{isTransfer ? 'ໂອນ / QR' : 'ເງິນສົດ'}</Badge>
+                        <Badge tone={paymentMethodBadge(row.method).tone}>{paymentMethodBadge(row.method).label}</Badge>
                         <span className='text-caption tabular-nums text-ink-muted'>{row.count} ບິນ · {percent}%</span>
                       </div>
                       <div className='h-2 w-full overflow-hidden rounded-pill bg-surface-muted'>
@@ -380,7 +375,7 @@ export default function AdminDashboardPage() {
               <Trophy size={20} className='text-accent-ink' /> 5 ອັນດັບເມນູຂາຍດີ
             </h3>
             {(!data.topProducts || data.topProducts.length === 0) ? (
-              <EmptyState icon={<Trophy size={26} />} title='ຍັງບໍ່ມີຂໍ້ມູນເມນູຂາຍດີ' description='ເມື່ອມີການຂາຍ ລາຍການຂາຍດີຈະປາກົດທີ່ນີ້' className='py-8' />
+              <EmptyState icon={<Trophy size={24} />} title='ຍັງບໍ່ມີຂໍ້ມູນເມນູຂາຍດີ' description='ເມື່ອມີການຂາຍ ລາຍການຂາຍດີຈະປາກົດທີ່ນີ້' className='py-8' />
             ) : (
               <div className='space-y-3'>
               {data.topProducts.map((product, index) => (
