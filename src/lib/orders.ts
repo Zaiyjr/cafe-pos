@@ -12,6 +12,9 @@ export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const ORDER_NUMBER_ATTEMPTS = 5;
 
+/** ຈຳນວນສູງສຸດຕໍ່ລາຍການ — ກັນຄ່າເກີນ Int4 ແລະ ບິນທີ່ບໍ່ສົມເຫດສົມຜົນ */
+export const MAX_ITEM_QUANTITY = 1000;
+
 export function isPaymentMethod(value: unknown): value is PaymentMethod {
   return typeof value === 'string' && (PAYMENT_METHODS as readonly string[]).includes(value);
 }
