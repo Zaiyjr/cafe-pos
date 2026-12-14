@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { requireTenantId, requirePermission, PERMISSIONS, categoryBelongsToTenant, forbiddenResponse } from '@/lib/tenant';
+import { requireTenantId, requirePermission, PERMISSIONS, categoryBelongsToTenant, tenantErrorResponse } from '@/lib/tenant';
 import { serializeProduct } from '@/lib/products';
 import { parsePositiveMoney } from '@/lib/money';
 
@@ -17,10 +17,9 @@ export async function GET() {
     });
 
     return NextResponse.json(products.map(serializeProduct), { status: 200 });
-  } catch (error: any) {
-    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
-      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
-    }
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
     console.error('GET_PRODUCTS_ERROR:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
@@ -56,13 +55,9 @@ export async function POST(req: Request) {
     });
 
     return NextResponse.json(serializeProduct(newProduct), { status: 201 });
-  } catch (error: any) {
-    if (error.message === 'UNAUTHORIZED' || error.message === 'NO_TENANT') {
-      return NextResponse.json({ error: 'ບໍ່ມີສິດເຂົ້າເຖິງ' }, { status: 401 });
-    }
-    if (error.message === 'FORBIDDEN') {
-      return forbiddenResponse();
-    }
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
     console.error('CREATE_PRODUCT_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດເພີ່ມສິນຄ້າໄດ້' }, { status: 500 });
   }

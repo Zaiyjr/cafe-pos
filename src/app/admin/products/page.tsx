@@ -8,7 +8,6 @@ export default function AdminProductsPage() {
   const {
     products,
     categories,
-    isLoading,
     editingId,
     form,
     categoryModal,
@@ -125,6 +124,7 @@ export default function AdminProductsPage() {
               {/* Preview ຮູບພາບ */}
               {previewImage && (
                 <div className="mt-4 relative w-full h-36 rounded-2xl overflow-hidden border border-line group shadow-inner">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- preview ຮັບ data URL/URL ຜູ້ໃຊ້ ບໍ່ໄດ້ຜ່ານ next/image */}
                   <img
                     src={previewImage}
                     alt="Preview"
@@ -236,6 +236,7 @@ export default function AdminProductsPage() {
                     {/* ບ່ອນສະແດງຮູບ */}
                     <td className="py-3 px-6 text-center">
                       <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl overflow-hidden border border-line shadow-card mx-auto bg-surface-muted">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- ຮູບສິນຄ້າເປັນ URL ພາຍນອກ ບໍ່ໄດ້ຕັ້ງ remotePatterns */}
                         <img
                           src={product.image || "https://placehold.co/100"}
                           className="w-full h-full object-cover group-hover:scale-110 transition duration-300"

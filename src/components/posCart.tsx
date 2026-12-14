@@ -32,6 +32,7 @@ export function PosCart({ cart, updateQuantity, getTotalPrice, onCheckout }: Pos
           cart.map((item) => (
             <div key={item.id} className='flex items-center gap-3 rounded-lg border border-line bg-surface-muted p-3'>
               <div className='h-14 w-14 shrink-0 overflow-hidden rounded-md border border-line bg-surface'>
+                {/* eslint-disable-next-line @next/next/no-img-element -- ຮູບສິນຄ້າເປັນ URL ພາຍນອກ ບໍ່ໄດ້ຕັ້ງ remotePatterns */}
                 <img
                   src={item.image || 'https://placehold.co/150?text=No+Img'}
                   alt={item.name}
