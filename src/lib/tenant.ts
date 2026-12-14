@@ -44,6 +44,7 @@ export const PERMISSIONS = {
   VIEW_SALES: 'VIEW_SALES',
   CREATE_ORDER: 'CREATE_ORDER',
   VOID_ORDER: 'VOID_ORDER',
+  MANAGE_USERS: 'MANAGE_USERS',
 } as const;
 
 export type PermissionName = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -100,6 +101,22 @@ export async function categoryBelongsToTenant(
     select: { id: true },
   });
   return category !== null;
+}
+
+/**
+ * ກວດວ່າ role ເປັນເຄື່ອງຂອງ tenant ນີ້ແທ້ຫຼືບໍ່
+ * ໃຊ້ກັນ cross-tenant role injection ຕອນສ້າງ/ແກ້ໄຂຜູ້ໃຊ້
+ */
+export async function roleBelongsToTenant(
+  tenantId: string,
+  roleId: string,
+): Promise<boolean> {
+  if (!tenantId || !roleId) return false;
+  const role = await prisma.role.findFirst({
+    where: { id: roleId, tenantId },
+    select: { id: true },
+  });
+  return role !== null;
 }
 
 /**
