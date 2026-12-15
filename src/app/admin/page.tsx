@@ -10,6 +10,8 @@ import {
   CalendarDays,
   CalendarRange,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   History,
   ReceiptText,
   RefreshCw,
@@ -74,6 +76,7 @@ interface StatsResponse {
   range: DateRange;
   previousRange: DateRange;
   historyRange: DateRange;
+  historyMeta: { page: number; pageSize: number; total: number; totalPages: number };
   paymentBreakdown: PaymentBreakdown[];
   history: { date: string; sales: number }[];
   topProducts: TopProduct[];
@@ -89,6 +92,7 @@ const EMPTY_STATS: StatsResponse = {
   range: EMPTY_RANGE,
   previousRange: EMPTY_RANGE,
   historyRange: EMPTY_RANGE,
+  historyMeta: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
   paymentBreakdown: [],
   history: [],
   topProducts: [],
@@ -113,10 +117,14 @@ const summaryCards: {
 
 const historyTabs = [
   { key: 'daily', label: 'ວັນນີ້' },
+  { key: 'yesterday', label: 'ມື້ວານ' },
   { key: 'weekly', label: 'ອາທິດນີ້' },
+  { key: 'last_week', label: 'ອາທິດກ່ອນ' },
   { key: 'monthly', label: 'ເດືອນນີ້' },
+  { key: 'last_month', label: 'ເດືອນກ່ອນ' },
   { key: 'custom_date', label: 'ລະບຸວັນທີ' },
   { key: 'custom_month', label: 'ລະບຸເດືອນ' },
+  { key: 'custom_range', label: 'ຊ່ວງວັນທີ' },
 ];
 
 export default function AdminDashboardPage() {
@@ -125,21 +133,35 @@ export default function AdminDashboardPage() {
   const [historyFilter, setHistoryFilter] = useState('daily');
   const [customDate, setCustomDate] = useState('');
   const [customMonth, setCustomMonth] = useState('');
+  const [customFrom, setCustomFrom] = useState('');
+  const [customTo, setCustomTo] = useState('');
+  const [historyPage, setHistoryPage] = useState(1);
   const brandColor = 'var(--color-brand)';
   const gridColor = 'var(--color-line)';
   const tickColor = 'var(--color-ink-muted)';
 
+  const customRangeValid = customFrom !== '' && customTo !== '' && customFrom <= customTo;
+  const customRangeTooLong =
+    customRangeValid && Date.parse(customTo) - Date.parse(customFrom) > 365 * 24 * 60 * 60 * 1000;
+  const effectiveHistoryPeriod = historyFilter === 'custom_range' && !customRangeValid ? 'daily' : historyFilter;
+
   const statsQuery = useQuery({
     queryKey: queryKeys.stats({
       period: filter,
-      historyPeriod: historyFilter,
+      historyPeriod: effectiveHistoryPeriod,
       selectedDate: historyFilter === 'custom_date' ? customDate : undefined,
       selectedMonth: historyFilter === 'custom_month' ? customMonth : undefined,
+      selectedFrom: historyFilter === 'custom_range' && customRangeValid ? customFrom : undefined,
+      selectedTo: historyFilter === 'custom_range' && customRangeValid ? customTo : undefined,
+      historyPage,
     }),
     queryFn: async () => {
-      let url = `/api/stats?period=${filter}&historyPeriod=${historyFilter}`;
+      let url = `/api/stats?period=${filter}&historyPeriod=${effectiveHistoryPeriod}&historyPage=${historyPage}`;
       if (historyFilter === 'custom_date' && customDate) url += `&selectedDate=${customDate}`;
       else if (historyFilter === 'custom_month' && customMonth) url += `&selectedMonth=${customMonth}`;
+      else if (historyFilter === 'custom_range' && customRangeValid) {
+        url += `&selectedFrom=${customFrom}&selectedTo=${customTo}`;
+      }
       return api.get<StatsResponse>(url);
     },
     retry: false,
@@ -148,7 +170,6 @@ export default function AdminDashboardPage() {
   const loading = statsQuery.isLoading;
   const paymentTotal = data.paymentBreakdown.reduce((sum, row) => sum + row.amount, 0);
   const chartEmpty = data.history.length === 0 || data.history.every((row) => row.sales === 0);
-  const visibleRecentOrders = data.recentOrders.slice(0, 10);
   const ordersHref = (range?: DateRange) =>
     range?.from ? `/admin/orders?from=${range.from}&to=${range.to}` : '/admin/orders';
   const cardHref = (key: keyof StatsResponse['summary']) =>
@@ -337,7 +358,10 @@ export default function AdminDashboardPage() {
                   <button
                     key={tab.key}
                     type='button'
-                    onClick={() => setHistoryFilter(tab.key)}
+                    onClick={() => {
+                      setHistoryFilter(tab.key);
+                      setHistoryPage(1);
+                    }}
                     aria-pressed={historyFilter === tab.key}
                     className={`flex-1 whitespace-nowrap rounded-sm px-3 py-2 text-caption font-bold transition sm:flex-none ${historyFilter === tab.key ? 'bg-surface text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'}`}
                   >
@@ -347,24 +371,71 @@ export default function AdminDashboardPage() {
               </div>
             </div>
 
-            {(historyFilter === 'custom_date' || historyFilter === 'custom_month') && (
+            {(historyFilter === 'custom_date' || historyFilter === 'custom_month' || historyFilter === 'custom_range') && (
               <div className='flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface-muted p-3'>
                 <span className='text-body-sm font-semibold text-ink-secondary'>ເລືອກຊ່ວງເວລາອະດີດ:</span>
                 {historyFilter === 'custom_date' && (
                   <div className='w-48'>
-                    <Input type='date' value={customDate} onChange={(e) => setCustomDate(e.target.value)} />
+                    <Input
+                      type='date'
+                      value={customDate}
+                      onChange={(e) => {
+                        setCustomDate(e.target.value);
+                        setHistoryPage(1);
+                      }}
+                    />
                   </div>
                 )}
                 {historyFilter === 'custom_month' && (
                   <div className='w-48'>
-                    <Input type='month' value={customMonth} onChange={(e) => setCustomMonth(e.target.value)} />
+                    <Input
+                      type='month'
+                      value={customMonth}
+                      onChange={(e) => {
+                        setCustomMonth(e.target.value);
+                        setHistoryPage(1);
+                      }}
+                    />
                   </div>
+                )}
+                {historyFilter === 'custom_range' && (
+                  <>
+                    <div className='w-44'>
+                      <Input
+                        type='date'
+                        aria-label='ຈາກວັນທີ'
+                        value={customFrom}
+                        onChange={(e) => {
+                          setCustomFrom(e.target.value);
+                          setHistoryPage(1);
+                        }}
+                      />
+                    </div>
+                    <span className='text-body-sm font-semibold text-ink-secondary'>ຫາ</span>
+                    <div className='w-44'>
+                      <Input
+                        type='date'
+                        aria-label='ເຖິງວັນທີ'
+                        value={customTo}
+                        onChange={(e) => {
+                          setCustomTo(e.target.value);
+                          setHistoryPage(1);
+                        }}
+                      />
+                    </div>
+                  </>
                 )}
                 <span className='text-caption text-ink-muted'>
                   {historyFilter === 'custom_date' && !customDate && 'ກະລຸນາເລືອກວັນທີ'}
                   {historyFilter === 'custom_month' && !customMonth && 'ກະລຸນາເລືອກເດືອນ'}
                   {historyFilter === 'custom_date' && customDate && `ກຳລັງສະແດງບິນຂອງວັນທີ ${new Date(customDate).toLocaleDateString('lo-LA')}`}
                   {historyFilter === 'custom_month' && customMonth && `ກຳລັງສະແດງບິນຂອງເດືອນ ${customMonth}`}
+                  {historyFilter === 'custom_range' && (!customFrom || !customTo) && 'ກະລຸນາເລືອກວັນທີເລີ່ມ ແລະ ວັນທີສິ້ນສຸດ'}
+                  {historyFilter === 'custom_range' && customFrom && customTo && customFrom > customTo && 'ວັນທີເລີ່ມຕ້ອງກ່ອນ ຫຼື ເທົ່າກັບວັນທີສິ້ນສຸດ'}
+                  {historyFilter === 'custom_range' &&
+                    customRangeValid &&
+                    `ກຳລັງສະແດງບິນຊ່ວງ ${new Date(customFrom).toLocaleDateString('lo-LA')} ຫາ ${new Date(customTo).toLocaleDateString('lo-LA')}`}
+                  {historyFilter === 'custom_range' && customRangeTooLong && 'ຊ່ວງຍາວເກີນ 366 ວັນ — ລະບົບຈະສະແດງສູງສຸດ 366 ວັນທຳອິດ'}
                 </span>
               </div>
             )}
@@ -384,7 +455,7 @@ export default function AdminDashboardPage() {
                   </TR>
                 </THead>
                 <TBody>
-                  {visibleRecentOrders.map((order) => {
+                  {data.recentOrders.map((order) => {
                     const status = ORDER_STATUS_META[order.status];
                     return (
                       <TR key={order.id}>
@@ -433,8 +504,37 @@ export default function AdminDashboardPage() {
                 </TBody>
               </Table>
             </TableWrap>
-            {data.recentOrders.length > 0 && (
-              <div className='mt-4 flex justify-end'>
+            {data.historyMeta.total > 0 && (
+              <div className='mt-4 flex flex-wrap items-center justify-between gap-3'>
+                <div className='flex flex-wrap items-center gap-2'>
+                  {data.historyMeta.totalPages > 1 && (
+                    <>
+                      <Button
+                        size='sm'
+                        variant='secondary'
+                        disabled={data.historyMeta.page <= 1}
+                        onClick={() => setHistoryPage((page) => Math.max(1, page - 1))}
+                        leftIcon={<ChevronLeft size={16} />}
+                      >
+                        ກ່ອນໜ້າ
+                      </Button>
+                      <span className='text-caption tabular-nums text-ink-muted'>
+                        ໜ້າ {data.historyMeta.page}/{data.historyMeta.totalPages}
+                      </span>
+                      <Button
+                        size='sm'
+                        variant='secondary'
+                        disabled={data.historyMeta.page >= data.historyMeta.totalPages}
+                        onClick={() => setHistoryPage((page) => page + 1)}
+                      >
+                        ຖັດໄປ <ChevronRight size={16} />
+                      </Button>
+                    </>
+                  )}
+                  <span className='text-caption tabular-nums text-ink-muted'>
+                    ທັງໝົດ {data.historyMeta.total.toLocaleString()} ບິນ
+                  </span>
+                </div>
                 <ButtonLink
                   href={ordersHref(data.historyRange)}
                   variant='secondary'

@@ -36,6 +36,10 @@ export async function GET(request: Request) {
     const historyPeriod = searchParams.get('historyPeriod') || 'daily';
     const selectedDate = searchParams.get('selectedDate');
     const selectedMonth = searchParams.get('selectedMonth');
+    const selectedFrom = searchParams.get('selectedFrom');
+    const selectedTo = searchParams.get('selectedTo');
+    const historyPageParam = Number.parseInt(searchParams.get('historyPage') ?? '1', 10);
+    const historyPage = Number.isFinite(historyPageParam) && historyPageParam > 0 ? historyPageParam : 1;
 
     const now = new Date();
     const completedOnly = { tenantId, status: 'COMPLETED' as const };
@@ -217,15 +221,26 @@ export async function GET(request: Request) {
       .slice(0, 5);
 
     // [4]. ປະຫວັດບິນຍ້ອນຫຼັງ — ສະແດງທຸກສະຖານະ (ຍົກເລີກກໍ່ເຫັນ) ແຕ່ບໍ່ຖືກນັບໃນຍອດ
-    let historyStart = startOfLaoDay(now);
-    let historyEnd = addDays(historyStart, 1);
+    // ຮອງຮັບ preset ອະດີດ (ມື້ວານ/ອາທິດກ່ອນ/ເດືອນກ່ອນ) ແລະ ຊ່ວງ custom_range (selectedFrom..selectedTo)
+    const HISTORY_PAGE_SIZE = 20;
+    let historyStart = dayStart;
+    let historyEnd = addDays(dayStart, 1);
 
     if (historyPeriod === 'weekly') {
-      historyStart = startOfLaoWeek(now);
-      historyEnd = addDays(historyStart, 7);
+      historyStart = weekStart;
+      historyEnd = addDays(weekStart, 7);
     } else if (historyPeriod === 'monthly') {
-      historyStart = startOfLaoMonth(now);
+      historyStart = monthStart;
       historyEnd = startOfLaoMonthOffset(now, 1);
+    } else if (historyPeriod === 'yesterday') {
+      historyStart = addDays(dayStart, -1);
+      historyEnd = dayStart;
+    } else if (historyPeriod === 'last_week') {
+      historyStart = addDays(weekStart, -7);
+      historyEnd = weekStart;
+    } else if (historyPeriod === 'last_month') {
+      historyStart = startOfLaoMonthOffset(now, -1);
+      historyEnd = monthStart;
     } else if (historyPeriod === 'custom_date' && selectedDate) {
       const start = startOfLaoDateKey(selectedDate);
       if (start) {
@@ -238,13 +253,28 @@ export async function GET(request: Request) {
         historyStart = range.start;
         historyEnd = range.end;
       }
+    } else if (historyPeriod === 'custom_range') {
+      const fromStart = selectedFrom ? startOfLaoDateKey(selectedFrom) : null;
+      const toStart = selectedTo ? startOfLaoDateKey(selectedTo) : null;
+      if (fromStart && toStart && fromStart <= toStart) {
+        historyStart = fromStart;
+        historyEnd = addDays(toStart, 1);
+        // ຈຳກັດຊ່ວງສູງສຸດ 366 ວັນ — ກັນການສະແກນປະຫວັດທີ່ໃຫຍ່ເກີນ
+        const maxEnd = addDays(fromStart, 366);
+        if (historyEnd > maxEnd) {
+          historyEnd = maxEnd;
+        }
+      }
     }
 
-    const recentOrders = await prisma.order.findMany({
-      where: { tenantId, createdAt: { gte: historyStart, lt: historyEnd } },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-      select: {
+    const historyWhere = { tenantId, createdAt: { gte: historyStart, lt: historyEnd } };
+    const [recentOrders, historyTotal] = await Promise.all([
+      prisma.order.findMany({
+        where: historyWhere,
+        orderBy: { createdAt: 'desc' },
+        skip: (historyPage - 1) * HISTORY_PAGE_SIZE,
+        take: HISTORY_PAGE_SIZE,
+        select: {
         id: true,
         orderNumber: true,
         status: true,
@@ -255,21 +285,23 @@ export async function GET(request: Request) {
         createdAt: true,
         voidReason: true,
         user: { select: { name: true } },
-        items: {
-          select: {
-            quantity: true,
-            price: true,
-            productName: true,
-            product: {
-              select: {
-                name: true,
-                category: { select: { name: true } },
+          items: {
+            select: {
+              quantity: true,
+              price: true,
+              productName: true,
+              product: {
+                select: {
+                  name: true,
+                  category: { select: { name: true } },
+                },
               },
             },
           },
         },
-      },
-    });
+      }),
+      prisma.order.count({ where: historyWhere }),
+    ]);
 
     const formattedRecentOrders = recentOrders.map((order) => {
       const categories = new Set(
@@ -337,6 +369,12 @@ export async function GET(request: Request) {
       history,
       topProducts,
       recentOrders: formattedRecentOrders,
+      historyMeta: {
+        page: historyPage,
+        pageSize: HISTORY_PAGE_SIZE,
+        total: historyTotal,
+        totalPages: Math.max(1, Math.ceil(historyTotal / HISTORY_PAGE_SIZE)),
+      },
     });
   } catch (error) {
     const denied = tenantErrorResponse(error);
