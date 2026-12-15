@@ -24,8 +24,8 @@ export async function GET() {
 // POST: ສ້າງປະເພດສິນຄ້າໃໝ່
 export async function POST(req: Request) {
   try {
-    // ໝວດສິນຄ້າຍັງບໍ່ມີ permission ແຍກຕ່າງຫາກ — ໃຊ້ CREATE_PRODUCT (ຈັດການແຄັດຕາລ໊ອກ)
-    const { tenantId } = await requirePermission(PERMISSIONS.CREATE_PRODUCT);
+    // ໝວດສິນຄ້າໃຊ້ MANAGE_CATEGORIES ໂດຍສະເພາະ (ແຍກຈາກສິດສ້າງສິນຄ້າ)
+    const { tenantId } = await requirePermission(PERMISSIONS.MANAGE_CATEGORIES);
     
     const body = await req.json();
     const { name } = body;
