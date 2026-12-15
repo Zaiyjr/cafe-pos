@@ -47,6 +47,11 @@ export async function GET(request: Request) {
       selectedYearParam && /^\d{4}$/.test(selectedYearParam) && Number(selectedYearParam) >= 2000 && Number(selectedYearParam) <= 2100
         ? Number(selectedYearParam)
         : null;
+    const historyYearParam = searchParams.get('historyYear');
+    const historyYear =
+      historyYearParam && /^\d{4}$/.test(historyYearParam) && Number(historyYearParam) >= 2000 && Number(historyYearParam) <= 2100
+        ? Number(historyYearParam)
+        : null;
 
     const now = new Date();
     const completedOnly = { tenantId, status: 'COMPLETED' as const };
@@ -301,8 +306,13 @@ export async function GET(request: Request) {
       historyStart = startOfLaoMonthOffset(now, -11);
       historyEnd = startOfLaoMonthOffset(now, 1);
     } else if (historyPeriod === 'year') {
-      historyStart = yearStart;
-      historyEnd = startOfLaoYearOffset(now, 1);
+      if (historyYear !== null) {
+        historyStart = laoDate(historyYear, 0, 1);
+        historyEnd = laoDate(historyYear + 1, 0, 1);
+      } else {
+        historyStart = yearStart;
+        historyEnd = startOfLaoYearOffset(now, 1);
+      }
     } else if (historyPeriod === 'last_year') {
       historyStart = startOfLaoYearOffset(now, -1);
       historyEnd = yearStart;
