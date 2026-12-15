@@ -73,7 +73,7 @@ export function HistoryFilterModal({ open, onClose, value, onApply }: HistoryFil
   // draft ພາຍໃນ modal — ກົດ ນຳໃຊ້ ຈຶ່ງມີຜົນກັບໜ້າ (parent remount ໂຕນີ້ທຸກຄັ້ງທີ່ເປີດ)
   const [period, setPeriod] = useState<HistoryPeriodKey>(value.period);
   const [year, setYear] = useState(value.year || String(currentLaoYear()));
-  const yearOptions = Array.from({ length: 10 }, (_, index) => currentLaoYear() - index);
+  const yearOptions = Array.from({ length: 6 }, (_, index) => currentLaoYear() - index);
   const yearActive = period === 'year';
 
   return (

@@ -46,7 +46,7 @@ export function StatsPeriodModal({
 }) {
   const [tab, setTab] = useState<StatsPeriodKey>(initialPeriod);
   const [year, setYear] = useState(() => currentLaoYear());
-  const yearOptions = Array.from({ length: 10 }, (_, index) => currentLaoYear() - index);
+  const yearOptions = Array.from({ length: 6 }, (_, index) => currentLaoYear() - index);
   const activeTab = PERIOD_TABS.find((item) => item.key === tab) ?? PERIOD_TABS[0];
 
   const query = useQuery({

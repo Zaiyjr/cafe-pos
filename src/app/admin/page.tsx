@@ -127,7 +127,7 @@ export default function AdminDashboardPage() {
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [statsModalPeriod, setStatsModalPeriod] = useState<StatsPeriodKey>('daily');
   const [chartYear, setChartYear] = useState(() => String(currentLaoYear()));
-  const chartYearOptions = Array.from({ length: 10 }, (_, index) => currentLaoYear() - index);
+  const chartYearOptions = Array.from({ length: 6 }, (_, index) => currentLaoYear() - index);
   const brandColor = 'var(--color-brand)';
   const gridColor = 'var(--color-line)';
   const tickColor = 'var(--color-ink-muted)';
