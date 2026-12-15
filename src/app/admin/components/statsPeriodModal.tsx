@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { TrendingDown, TrendingUp, Trophy } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { api } from '@/lib/api';
-import { Button, EmptyState, Modal, Skeleton } from '@/components/ui';
+import { Button, EmptyState, Modal, Select, Skeleton } from '@/components/ui';
 
 export type StatsPeriodKey = 'daily' | 'monthly' | 'yearly';
 
@@ -23,6 +23,12 @@ const EMPTY_PERIOD_STATS: PeriodStatsResponse = {
   topProducts: [],
 };
 
+export function currentLaoYear(): number {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Vientiane', year: 'numeric' }).format(new Date());
+  const year = Number.parseInt(parts, 10);
+  return Number.isFinite(year) ? year : new Date().getFullYear();
+}
+
 const PERIOD_TABS: { key: StatsPeriodKey; label: string; previousLabel: string; chartTitle: string }[] = [
   { key: 'daily', label: 'ມື້ນີ້', previousLabel: 'ມື້ວານ', chartTitle: 'ຍອດຂາຍແຍກຕາມຊົ່ວໂມງ' },
   { key: 'monthly', label: 'ເດືອນນີ້', previousLabel: 'ເດືອນກ່ອນ', chartTitle: 'ຍອດຂາຍແຍກຕາມວັນ' },
@@ -39,11 +45,16 @@ export function StatsPeriodModal({
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<StatsPeriodKey>(initialPeriod);
+  const [year, setYear] = useState(() => currentLaoYear());
+  const yearOptions = Array.from({ length: 10 }, (_, index) => currentLaoYear() - index);
   const activeTab = PERIOD_TABS.find((item) => item.key === tab) ?? PERIOD_TABS[0];
 
   const query = useQuery({
-    queryKey: ['stats-period', tab],
-    queryFn: () => api.get<PeriodStatsResponse>(`/api/stats?period=${tab}&historyPeriod=daily`),
+    queryKey: ['stats-period', tab, tab === 'yearly' ? year : 'current'],
+    queryFn: () =>
+      api.get<PeriodStatsResponse>(
+        `/api/stats?period=${tab}&historyPeriod=daily${tab === 'yearly' ? `&selectedYear=${year}` : ''}`,
+      ),
     enabled: open,
     retry: false,
   });
@@ -85,6 +96,27 @@ export function StatsPeriodModal({
             </Button>
           ))}
         </div>
+
+        {tab === 'yearly' && (
+          <div className='flex items-center gap-3'>
+            <label htmlFor='stats-modal-year' className='text-body-sm font-bold text-ink'>
+              ປີ
+            </label>
+            <div className='w-40'>
+              <Select
+                id='stats-modal-year'
+                value={String(year)}
+                onChange={(e) => setYear(Number(e.target.value))}
+              >
+                {yearOptions.map((optionYear) => (
+                  <option key={optionYear} value={optionYear}>
+                    {optionYear}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+        )}
 
         {query.isError ? (
           <div className='py-8 text-center'>

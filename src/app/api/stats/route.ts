@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requirePermission, PERMISSIONS, tenantErrorResponse } from '@/lib/tenant';
 import {
   addDays,
+  laoDate,
   endOfLaoYearExclusive,
   laoDateKey,
   laoDayOfMonth,
@@ -41,6 +42,11 @@ export async function GET(request: Request) {
     const selectedTo = searchParams.get('selectedTo');
     const historyPageParam = Number.parseInt(searchParams.get('historyPage') ?? '1', 10);
     const historyPage = Number.isFinite(historyPageParam) && historyPageParam > 0 ? historyPageParam : 1;
+    const selectedYearParam = searchParams.get('selectedYear');
+    const selectedYear =
+      selectedYearParam && /^\d{4}$/.test(selectedYearParam) && Number(selectedYearParam) >= 2000 && Number(selectedYearParam) <= 2100
+        ? Number(selectedYearParam)
+        : null;
 
     const now = new Date();
     const completedOnly = { tenantId, status: 'COMPLETED' as const };
@@ -51,6 +57,10 @@ export async function GET(request: Request) {
     const weekStart = startOfLaoWeek(now);
     const monthStart = startOfLaoMonth(now);
     const yearStart = startOfLaoYear(now);
+    const yearlySummaryStart =
+      period === 'yearly' && selectedYear !== null ? laoDate(selectedYear, 0, 1) : yearStart;
+    const previousYearlySummaryStart =
+      period === 'yearly' && selectedYear !== null ? laoDate(selectedYear - 1, 0, 1) : startOfLaoYearOffset(now, -1);
     const [daily, weekly, monthly, yearly, previousDaily, previousWeekly, previousMonthly, previousYearly] =
       await Promise.all([
         prisma.order.aggregate({
@@ -67,7 +77,13 @@ export async function GET(request: Request) {
         }),
         prisma.order.aggregate({
           _sum: { finalAmount: true },
-          where: { ...completedOnly, createdAt: { gte: yearStart } },
+          where: {
+            ...completedOnly,
+            createdAt:
+              period === 'yearly' && selectedYear !== null
+                ? { gte: yearlySummaryStart, lt: laoDate(selectedYear + 1, 0, 1) }
+                : { gte: yearlySummaryStart },
+          },
         }),
         prisma.order.aggregate({
           _sum: { finalAmount: true },
@@ -83,7 +99,7 @@ export async function GET(request: Request) {
         }),
         prisma.order.aggregate({
           _sum: { finalAmount: true },
-          where: { ...completedOnly, createdAt: { gte: startOfLaoYearOffset(now, -1), lt: yearStart } },
+          where: { ...completedOnly, createdAt: { gte: previousYearlySummaryStart, lt: yearlySummaryStart } },
         }),
       ]);
 
@@ -99,10 +115,17 @@ export async function GET(request: Request) {
       previousRangeStart = addDays(dayStart, -1);
       previousRangeEnd = dayStart;
     } else if (period === 'yearly') {
-      rangeStart = startOfLaoYear(now);
-      rangeEnd = endOfLaoYearExclusive(now);
-      previousRangeStart = startOfLaoYearOffset(now, -1);
-      previousRangeEnd = rangeStart;
+      if (selectedYear !== null) {
+        rangeStart = laoDate(selectedYear, 0, 1);
+        rangeEnd = laoDate(selectedYear + 1, 0, 1);
+        previousRangeStart = laoDate(selectedYear - 1, 0, 1);
+        previousRangeEnd = rangeStart;
+      } else {
+        rangeStart = startOfLaoYear(now);
+        rangeEnd = endOfLaoYearExclusive(now);
+        previousRangeStart = startOfLaoYearOffset(now, -1);
+        previousRangeEnd = rangeStart;
+      }
     } else if (period === 'monthly') {
       rangeStart = startOfLaoMonth(now);
       rangeEnd = startOfLaoMonthOffset(now, 1);
@@ -402,7 +425,10 @@ export async function GET(request: Request) {
         daily: toDateRange(dayStart, addDays(dayStart, 1)),
         weekly: toDateRange(weekStart, addDays(weekStart, 7)),
         monthly: toDateRange(monthStart, startOfLaoMonthOffset(now, 1)),
-        yearly: toDateRange(yearStart, endOfLaoYearExclusive(now)),
+        yearly: toDateRange(
+          period === 'yearly' ? rangeStart : yearStart,
+          period === 'yearly' ? rangeEnd : endOfLaoYearExclusive(now),
+        ),
       },
       range: toDateRange(rangeStart, rangeEnd),
       previousRange: toDateRange(previousRangeStart, previousRangeEnd),

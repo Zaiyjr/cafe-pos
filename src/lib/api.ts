@@ -113,6 +113,7 @@ export const queryKeys = {
     selectedFrom?: string;
     selectedTo?: string;
     historyPage?: number;
+    selectedYear?: string;
   }) =>
     [
       'stats',
@@ -123,6 +124,7 @@ export const queryKeys = {
       params.selectedFrom ?? '',
       params.selectedTo ?? '',
       params.historyPage ?? 1,
+      params.selectedYear ?? '',
     ] as const,
   orders: (filters: OrderFilters) => ['orders', filters] as const,
   order: (id: string) => ['orders', 'detail', id] as const,

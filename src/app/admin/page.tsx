@@ -41,7 +41,7 @@ import {
 } from '@/components/ui';
 import { ORDER_STATUS_META, paymentMethodBadge } from '@/lib/orderDisplay';
 import { HistoryFilterModal } from './components/historyFilterModal';
-import { StatsPeriodModal, type StatsPeriodKey } from './components/statsPeriodModal';
+import { StatsPeriodModal, currentLaoYear, type StatsPeriodKey } from './components/statsPeriodModal';
 
 interface TopProduct { key: string; name: string; category: string; quantity: number; revenue: number; }
 interface RecentOrder {
@@ -129,6 +129,8 @@ export default function AdminDashboardPage() {
   const [historyFilterOpen, setHistoryFilterOpen] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [statsModalPeriod, setStatsModalPeriod] = useState<StatsPeriodKey>('daily');
+  const [chartYear, setChartYear] = useState(() => String(currentLaoYear()));
+  const chartYearOptions = Array.from({ length: 10 }, (_, index) => currentLaoYear() - index);
   const brandColor = 'var(--color-brand)';
   const gridColor = 'var(--color-line)';
   const tickColor = 'var(--color-ink-muted)';
@@ -145,9 +147,11 @@ export default function AdminDashboardPage() {
       selectedFrom: historyFilter === 'custom_range' && customRangeValid ? customFrom : undefined,
       selectedTo: historyFilter === 'custom_range' && customRangeValid ? customTo : undefined,
       historyPage,
+      selectedYear: filter === 'yearly' ? chartYear : undefined,
     }),
     queryFn: async () => {
       let url = `/api/stats?period=${filter}&historyPeriod=${effectiveHistoryPeriod}&historyPage=${historyPage}`;
+      if (filter === 'yearly') url += `&selectedYear=${chartYear}`;
       if (historyFilter === 'custom_date' && customDate) url += `&selectedDate=${customDate}`;
       else if (historyFilter === 'custom_month' && customMonth) url += `&selectedMonth=${customMonth}`;
       else if (historyFilter === 'custom_range' && customRangeValid) {
@@ -260,6 +264,17 @@ export default function AdminDashboardPage() {
               <option value='yearly'>ສະຖິຕິປີນີ້</option>
             </Select>
           </div>
+          {filter === 'yearly' && (
+            <div className='w-full sm:w-36'>
+              <Select value={chartYear} onChange={(e) => setChartYear(e.target.value)} aria-label='ເລືອກປີ'>
+                {chartYearOptions.map((optionYear) => (
+                  <option key={optionYear} value={optionYear}>
+                    {optionYear}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
           <Button
             variant='secondary'
             size='md'
@@ -346,7 +361,7 @@ export default function AdminDashboardPage() {
       <Card>
         <h3 className='mb-6 flex items-center gap-2 text-lg font-bold text-ink'>
           <TrendingUp size={20} className='text-brand-ink' />
-          ກາຟສະຖິຕິຍອດຂາຍ ({filter === 'weekly' ? 'ລາຍວັນ' : filter === 'monthly' ? 'ລາຍວັນໃນເດືອນ' : 'ລາຍເດືອນ'})
+          ກາຟສະຖິຕິຍອດຂາຍ ({filter === 'weekly' ? 'ລາຍວັນ' : filter === 'monthly' ? 'ລາຍວັນໃນເດືອນ' : `ລາຍເດືອນ ${chartYear}`})
         </h3>
         <div className='h-64 w-full md:h-80'>
           {loading ? (
