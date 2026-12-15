@@ -5,12 +5,11 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, queryKeys, type Category } from '@/lib/api';
 import { useToastStore } from '@/store/useToastStore';
 
-export function useCategory(enabled = true) {
+export function useCategory() {
   const queryClient = useQueryClient();
   const categoriesQuery = useQuery({
     queryKey: queryKeys.categories,
     queryFn: () => api.get<Category[]>('/api/categories'),
-    enabled,
   });
   const categories = categoriesQuery.data ?? [];
   const isLoading = categoriesQuery.isLoading;
@@ -29,13 +28,16 @@ export function useCategory(enabled = true) {
   const fetchCategories = async () => {
     await queryClient.invalidateQueries({ queryKey: queryKeys.categories });
   };
-  const invalidateCategories = async () => {
-    await queryClient.invalidateQueries({ queryKey: queryKeys.categories });
+  const invalidateCategoriesAndProducts = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.categories }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.products }),
+    ]);
   };
 
   const createCategoryMutation = useMutation({
     mutationFn: (name: string) => api.post<Category>('/api/categories', { name }),
-    onSuccess: invalidateCategories,
+    onSuccess: fetchCategories,
   });
 
   // ສ້າງ Category ໃໝ່
@@ -66,7 +68,7 @@ export function useCategory(enabled = true) {
   const updateCategoryMutation = useMutation({
     mutationFn: ({ id, name }: { id: string; name: string }) =>
       api.put<Category>('/api/categories/' + id, { name }),
-    onSuccess: invalidateCategories,
+    onSuccess: invalidateCategoriesAndProducts,
   });
 
   const handleUpdateCategory = async () => {
@@ -84,7 +86,7 @@ export function useCategory(enabled = true) {
   const [pendingDeleteCategory, setPendingDeleteCategory] = useState<Category | null>(null);
   const deleteCategoryMutation = useMutation({
     mutationFn: (id: string) => api.del('/api/categories/' + id),
-    onSuccess: invalidateCategories,
+    onSuccess: invalidateCategoriesAndProducts,
   });
 
   const handleConfirmDeleteCategory = async () => {

@@ -1,16 +1,21 @@
 import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { requirePermission, PERMISSIONS, tenantErrorResponse } from '@/lib/tenant';
 
 type CategoryRouteParams = { params: Promise<{ id: string }> | { id: string } };
+
+async function resolveCategoryId(params: CategoryRouteParams['params']): Promise<string | null> {
+  const resolved = 'then' in params ? await params : params;
+  return resolved.id || null;
+}
 
 // PUT: ແກ້ໄຂຊື່ປະເພດສິນຄ້າ (ຕ້ອງມີ MANAGE_CATEGORIES)
 export async function PUT(req: Request, { params }: CategoryRouteParams) {
   try {
     const { tenantId } = await requirePermission(PERMISSIONS.MANAGE_CATEGORIES);
 
-    const resolvedParams = 'then' in params ? await params : params;
-    const id = resolvedParams.id;
+    const id = await resolveCategoryId(params);
     if (!id) {
       return NextResponse.json({ error: 'ບໍ່ພົບ ID ຂອງປະເພດສິນຄ້າ' }, { status: 400 });
     }
@@ -46,37 +51,41 @@ export async function PUT(req: Request, { params }: CategoryRouteParams) {
   } catch (error) {
     const denied = tenantErrorResponse(error);
     if (denied) return denied;
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return NextResponse.json({ error: 'ຊື່ປະເພດນີ້ມີໃນຮ້ານແລ້ວ' }, { status: 400 });
+    }
     console.error('UPDATE_CATEGORY_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດແກ້ໄຂປະເພດສິນຄ້າໄດ້' }, { status: 500 });
   }
 }
 
-// DELETE: ລຶບປະເພດສິນຄ້າ (ຫ້າມລຶບຖ້າຍັງມີສິນຄ້າໃຊ້ໝວດນີ້ຢູ່ — ກັນ cascade ລຶບສິນຄ້າ)
+// DELETE: ລຶບປະເພດສິນຄ້າ (atomic guard ຫ້າມລຶບຖ້າຍັງມີສິນຄ້າໃຊ້ໝວດນີ້ຢູ່ — ກັນ cascade ລຶບສິນຄ້າ)
 export async function DELETE(_req: Request, { params }: CategoryRouteParams) {
   try {
     const { tenantId } = await requirePermission(PERMISSIONS.MANAGE_CATEGORIES);
 
-    const resolvedParams = 'then' in params ? await params : params;
-    const id = resolvedParams.id;
+    const id = await resolveCategoryId(params);
     if (!id) {
       return NextResponse.json({ error: 'ບໍ່ພົບ ID ຂອງປະເພດສິນຄ້າ' }, { status: 400 });
     }
 
-    const existingCategory = await prisma.category.findFirst({
-      where: { id, tenantId },
-      select: { id: true, _count: { select: { products: true } } },
+    const deleted = await prisma.category.deleteMany({
+      where: { id, tenantId, products: { none: {} } },
     });
-    if (!existingCategory) {
-      return NextResponse.json({ error: 'ບໍ່ພົບປະເພດສິນຄ້າໃນຮ້ານນີ້' }, { status: 404 });
-    }
-    if (existingCategory._count.products > 0) {
+
+    if (deleted.count === 0) {
+      const existingCategory = await prisma.category.findFirst({
+        where: { id, tenantId },
+        select: { id: true },
+      });
+      if (!existingCategory) {
+        return NextResponse.json({ error: 'ບໍ່ພົບປະເພດສິນຄ້າໃນຮ້ານນີ້' }, { status: 404 });
+      }
       return NextResponse.json(
         { error: 'ຍັງບໍ່ສາມາດລຶບໝວດນີ້ໄດ້ ເພາະມີສິນຄ້າຍັງໃຊ້ໝວດນີ້ຢູ່' },
         { status: 400 },
       );
     }
-
-    await prisma.category.delete({ where: { id, tenantId } });
 
     return NextResponse.json({ message: 'ລົບປະເພດສິນຄ້າສຳເລັດ' }, { status: 200 });
   } catch (error) {
