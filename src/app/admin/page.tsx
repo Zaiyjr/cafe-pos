@@ -16,7 +16,6 @@ import {
   ReceiptText,
   RefreshCw,
   SearchX,
-  SlidersHorizontal,
   TrendingDown,
   TrendingUp,
   Trophy,
@@ -29,6 +28,7 @@ import {
   ButtonLink,
   Card,
   EmptyState,
+  Input,
   Select,
   Skeleton,
   Table,
@@ -40,7 +40,6 @@ import {
   TR,
 } from '@/components/ui';
 import { ORDER_STATUS_META, paymentMethodBadge } from '@/lib/orderDisplay';
-import { HistoryFilterModal } from './components/historyFilterModal';
 import { StatsPeriodModal, currentLaoYear, type StatsPeriodKey } from './components/statsPeriodModal';
 
 interface TopProduct { key: string; name: string; category: string; quantity: number; revenue: number; }
@@ -117,6 +116,18 @@ const summaryCards: {
   { key: 'averageTicket', label: 'ຍອດສະເລ່ຍ / ບິນ', icon: Wallet, tileClass: 'bg-warning-subtle text-warning-ink', suffix: 'ກີບ' },
 ];
 
+const historyTabs = [
+  { key: 'daily', label: 'ວັນນີ້' },
+  { key: 'yesterday', label: 'ມື້ວານ' },
+  { key: 'weekly', label: 'ອາທິດນີ້' },
+  { key: 'last_week', label: 'ອາທິດກ່ອນ' },
+  { key: 'monthly', label: 'ເດືອນນີ້' },
+  { key: 'last_month', label: 'ເດືອນກ່ອນ' },
+  { key: 'custom_date', label: 'ລະບຸວັນທີ' },
+  { key: 'custom_month', label: 'ລະບຸເດືອນ' },
+  { key: 'custom_range', label: 'ຊ່ວງວັນທີ' },
+];
+
 export default function AdminDashboardPage() {
   const { data: session } = useSession();
   const [filter, setFilter] = useState('weekly');
@@ -126,7 +137,6 @@ export default function AdminDashboardPage() {
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
   const [historyPage, setHistoryPage] = useState(1);
-  const [historyFilterOpen, setHistoryFilterOpen] = useState(false);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [statsModalPeriod, setStatsModalPeriod] = useState<StatsPeriodKey>('daily');
   const [chartYear, setChartYear] = useState(() => String(currentLaoYear()));
@@ -136,6 +146,8 @@ export default function AdminDashboardPage() {
   const tickColor = 'var(--color-ink-muted)';
 
   const customRangeValid = customFrom !== '' && customTo !== '' && customFrom <= customTo;
+  const customRangeTooLong =
+    customRangeValid && Date.parse(customTo) - Date.parse(customFrom) > 365 * 24 * 60 * 60 * 1000;
   const effectiveHistoryPeriod = historyFilter === 'custom_range' && !customRangeValid ? 'daily' : historyFilter;
 
   const statsQuery = useQuery({
@@ -175,37 +187,6 @@ export default function AdminDashboardPage() {
     statsQuery.error instanceof Error && !statsQuery.error.message.toLowerCase().includes('fetch')
       ? statsQuery.error.message
       : 'ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server';
-  const historyFilterLabel = (() => {
-    switch (historyFilter) {
-      case 'yesterday':
-        return 'ມື້ວານ';
-      case 'weekly':
-        return 'ອາທິດນີ້';
-      case 'last_week':
-        return 'ອາທິດກ່ອນ';
-      case 'monthly':
-        return 'ເດືອນນີ້';
-      case 'last_month':
-        return 'ເດືອນກ່ອນ';
-      case 'last_12_months':
-        return '12 ເດືອນຍ້ອນຫຼັງ';
-      case 'year':
-        return 'ປີນີ້';
-      case 'last_year':
-        return 'ປີກ່ອນ';
-      case 'custom_date':
-        return customDate ? `ວັນທີ ${new Date(customDate).toLocaleDateString('lo-LA')}` : 'ລະບຸວັນທີ';
-      case 'custom_month':
-        return customMonth ? `ເດືອນ ${customMonth}` : 'ລະບຸເດືອນ';
-      case 'custom_range':
-        return customRangeValid
-          ? `${new Date(customFrom).toLocaleDateString('lo-LA')} – ${new Date(customTo).toLocaleDateString('lo-LA')}`
-          : 'ຊ່ວງວັນທີ';
-      default:
-        return 'ວັນນີ້';
-    }
-  })();
-
   if (session?.user && !session.user.isSuperAdmin && !(session.user.permissions || []).includes('VIEW_SALES')) {
     return (
       <div className='p-4 md:p-8'>
@@ -407,16 +388,92 @@ export default function AdminDashboardPage() {
                 </h3>
                 <p className='mt-0.5 text-caption text-ink-muted'>ຄົ້ນຫາບິນເກົ່າ ແລະ ກວດເບິ່ງລາຍການເມນູທີ່ເຄີຍຂາຍ</p>
               </div>
-              <Button
-                variant='secondary'
-                size='md'
-                className='w-full shrink-0 sm:w-auto'
-                onClick={() => setHistoryFilterOpen(true)}
-                leftIcon={<SlidersHorizontal size={18} />}
-              >
-                ກັ່ນຕອງ: {historyFilterLabel}
-              </Button>
+              <div className='flex w-full gap-1 overflow-x-auto rounded-md bg-surface-muted p-1 sm:w-auto'>
+                {historyTabs.map((tab) => (
+                  <button
+                    key={tab.key}
+                    type='button'
+                    onClick={() => {
+                      setHistoryFilter(tab.key);
+                      setHistoryPage(1);
+                    }}
+                    aria-pressed={historyFilter === tab.key}
+                    className={`flex-1 whitespace-nowrap rounded-sm px-3 py-2 text-caption font-bold transition sm:flex-none ${historyFilter === tab.key ? 'bg-surface text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'}`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
+            {(historyFilter === 'custom_date' || historyFilter === 'custom_month' || historyFilter === 'custom_range') && (
+              <div className='flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface-muted p-3'>
+                <span className='text-body-sm font-semibold text-ink-secondary'>ເລືອກຊ່ວງເວລາອະດີດ:</span>
+                {historyFilter === 'custom_date' && (
+                  <div className='w-48'>
+                    <Input
+                      type='date'
+                      value={customDate}
+                      onChange={(e) => {
+                        setCustomDate(e.target.value);
+                        setHistoryPage(1);
+                      }}
+                    />
+                  </div>
+                )}
+                {historyFilter === 'custom_month' && (
+                  <div className='w-48'>
+                    <Input
+                      type='month'
+                      value={customMonth}
+                      onChange={(e) => {
+                        setCustomMonth(e.target.value);
+                        setHistoryPage(1);
+                      }}
+                    />
+                  </div>
+                )}
+                {historyFilter === 'custom_range' && (
+                  <>
+                    <div className='w-44'>
+                      <Input
+                        type='date'
+                        aria-label='ຈາກວັນທີ'
+                        value={customFrom}
+                        onChange={(e) => {
+                          setCustomFrom(e.target.value);
+                          setHistoryPage(1);
+                        }}
+                      />
+                    </div>
+                    <span className='text-body-sm font-semibold text-ink-secondary'>ຫາ</span>
+                    <div className='w-44'>
+                      <Input
+                        type='date'
+                        aria-label='ເຖິງວັນທີ'
+                        value={customTo}
+                        onChange={(e) => {
+                          setCustomTo(e.target.value);
+                          setHistoryPage(1);
+                        }}
+                      />
+                    </div>
+                  </>
+                )}
+                <span className='text-caption text-ink-muted'>
+                  {historyFilter === 'custom_date' && !customDate && 'ກະລຸນາເລືອກວັນທີ'}
+                  {historyFilter === 'custom_month' && !customMonth && 'ກະລຸນາເລືອກເດືອນ'}
+                  {historyFilter === 'custom_date' && customDate && `ກຳລັງສະແດງບິນຂອງວັນທີ ${new Date(customDate).toLocaleDateString('lo-LA')}`}
+                  {historyFilter === 'custom_month' && customMonth && `ກຳລັງສະແດງບິນຂອງເດືອນ ${customMonth}`}
+                  {historyFilter === 'custom_range' && (!customFrom || !customTo) && 'ກະລຸນາເລືອກວັນທີເລີ່ມ ແລະ ວັນທີສິ້ນສຸດ'}
+                  {historyFilter === 'custom_range' && customFrom && customTo && customFrom > customTo && 'ວັນທີເລີ່ມຕ້ອງກ່ອນ ຫຼື ເທົ່າກັບວັນທີສິ້ນສຸດ'}
+                  {historyFilter === 'custom_range' &&
+                    customRangeValid &&
+                    `ກຳລັງສະແດງບິນຊ່ວງ ${new Date(customFrom).toLocaleDateString('lo-LA')} ຫາ ${new Date(customTo).toLocaleDateString('lo-LA')}`}
+                  {historyFilter === 'custom_range' && customRangeTooLong && 'ຊ່ວງຍາວເກີນ 366 ວັນ — ລະບົບຈະສະແດງສູງສຸດ 366 ວັນທຳອິດ'}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className='px-5 pb-5 pt-4'>
@@ -597,22 +654,6 @@ export default function AdminDashboardPage() {
         open={statsModalOpen}
         initialPeriod={statsModalPeriod}
         onClose={() => setStatsModalOpen(false)}
-      />
-
-      <HistoryFilterModal
-        key={historyFilterOpen ? 'open' : 'closed'}
-        open={historyFilterOpen}
-        onClose={() => setHistoryFilterOpen(false)}
-        value={{ period: historyFilter, date: customDate, month: customMonth, from: customFrom, to: customTo }}
-        onApply={(selection) => {
-          setHistoryFilter(selection.period);
-          setCustomDate(selection.date);
-          setCustomMonth(selection.month);
-          setCustomFrom(selection.from);
-          setCustomTo(selection.to);
-          setHistoryPage(1);
-          setHistoryFilterOpen(false);
-        }}
       />
     </div>
   );
