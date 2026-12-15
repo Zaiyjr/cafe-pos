@@ -26,6 +26,9 @@ const HISTORY_PRESETS = [
   { key: 'last_week', label: 'ອາທິດກ່ອນ' },
   { key: 'monthly', label: 'ເດືອນນີ້' },
   { key: 'last_month', label: 'ເດືອນກ່ອນ' },
+  { key: 'last_12_months', label: '12 ເດືອນຍ້ອນຫຼັງ' },
+  { key: 'year', label: 'ປີນີ້' },
+  { key: 'last_year', label: 'ປີກ່ອນ' },
 ];
 
 export function HistoryFilterModal({ open, onClose, value, onApply }: HistoryFilterModalProps) {

@@ -241,6 +241,15 @@ export async function GET(request: Request) {
     } else if (historyPeriod === 'last_month') {
       historyStart = startOfLaoMonthOffset(now, -1);
       historyEnd = monthStart;
+    } else if (historyPeriod === 'last_12_months') {
+      historyStart = startOfLaoMonthOffset(now, -11);
+      historyEnd = startOfLaoMonthOffset(now, 1);
+    } else if (historyPeriod === 'year') {
+      historyStart = yearStart;
+      historyEnd = startOfLaoYearOffset(now, 1);
+    } else if (historyPeriod === 'last_year') {
+      historyStart = startOfLaoYearOffset(now, -1);
+      historyEnd = yearStart;
     } else if (historyPeriod === 'custom_date' && selectedDate) {
       const start = startOfLaoDateKey(selectedDate);
       if (start) {
@@ -327,6 +336,64 @@ export async function GET(request: Request) {
       };
     });
 
+    // [5]. ສະຖິຕິລາຍເດືອນ (12 ເດືອນຍ້ອນຫຼັງ) ແລະ ລາຍປີ (5 ປີ) — ນັບສະເພາະ COMPLETED
+    const monthlyTrendStart = startOfLaoMonthOffset(now, -11);
+    const yearlyTrendStart = startOfLaoYearOffset(now, -4);
+    const [monthlyTrendOrders, yearlyTrendOrders] = await Promise.all([
+      prisma.order.findMany({
+        where: {
+          ...completedOnly,
+          createdAt: { gte: monthlyTrendStart, lt: startOfLaoMonthOffset(now, 1) },
+        },
+        select: { createdAt: true, finalAmount: true },
+      }),
+      prisma.order.findMany({
+        where: {
+          ...completedOnly,
+          createdAt: { gte: yearlyTrendStart, lt: startOfLaoYearOffset(now, 1) },
+        },
+        select: { createdAt: true, finalAmount: true },
+      }),
+    ]);
+
+    const monthlySalesByMonth = new Map<string, { sales: number; orders: number }>();
+    for (const order of monthlyTrendOrders) {
+      const monthKey = laoMonthKey(order.createdAt);
+      const row = monthlySalesByMonth.get(monthKey) ?? { sales: 0, orders: 0 };
+      row.sales += toMoneyNumber(order.finalAmount);
+      row.orders += 1;
+      monthlySalesByMonth.set(monthKey, row);
+    }
+    const monthlyTrend = Array.from({ length: 12 }, (_, index) => {
+      const monthKey = laoMonthKey(startOfLaoMonthOffset(monthlyTrendStart, index));
+      const row = monthlySalesByMonth.get(monthKey);
+      return {
+        month: monthKey,
+        label: `${laoMonths[Number(monthKey.slice(5, 7)) - 1]} ${monthKey.slice(0, 4)}`,
+        sales: roundMoney(row?.sales ?? 0),
+        orders: row?.orders ?? 0,
+      };
+    });
+
+    const yearlySalesByYear = new Map<string, { sales: number; orders: number }>();
+    for (const order of yearlyTrendOrders) {
+      const yearKey = laoMonthKey(order.createdAt).slice(0, 4);
+      const row = yearlySalesByYear.get(yearKey) ?? { sales: 0, orders: 0 };
+      row.sales += toMoneyNumber(order.finalAmount);
+      row.orders += 1;
+      yearlySalesByYear.set(yearKey, row);
+    }
+    const currentYear = Number(laoMonthKey(now).slice(0, 4));
+    const yearlyTrend = Array.from({ length: 5 }, (_, index) => {
+      const yearKey = String(currentYear - 4 + index);
+      const row = yearlySalesByYear.get(yearKey);
+      return {
+        year: yearKey,
+        sales: roundMoney(row?.sales ?? 0),
+        orders: row?.orders ?? 0,
+      };
+    });
+
     const orderCount = periodAgg._count._all;
     const totalInRange = toMoneyNumber(periodAgg._sum.finalAmount);
     const previousOrderCount = previousPeriodAgg._count._all;
@@ -375,6 +442,8 @@ export async function GET(request: Request) {
         total: historyTotal,
         totalPages: Math.max(1, Math.ceil(historyTotal / HISTORY_PAGE_SIZE)),
       },
+      monthlyTrend,
+      yearlyTrend,
     });
   } catch (error) {
     const denied = tenantErrorResponse(error);
