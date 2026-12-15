@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, queryKeys, type OrderStatus } from '@/lib/api';
-import { AreaChart, Area, Bar, BarChart, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import {
@@ -41,6 +41,7 @@ import {
 } from '@/components/ui';
 import { ORDER_STATUS_META, paymentMethodBadge } from '@/lib/orderDisplay';
 import { HistoryFilterModal } from './components/historyFilterModal';
+import { StatsPeriodModal, type StatsPeriodKey } from './components/statsPeriodModal';
 
 interface TopProduct { key: string; name: string; category: string; quantity: number; revenue: number; }
 interface RecentOrder {
@@ -78,8 +79,6 @@ interface StatsResponse {
   previousRange: DateRange;
   historyRange: DateRange;
   historyMeta: { page: number; pageSize: number; total: number; totalPages: number };
-  monthlyTrend: { month: string; label: string; sales: number; orders: number }[];
-  yearlyTrend: { year: string; sales: number; orders: number }[];
   paymentBreakdown: PaymentBreakdown[];
   history: { date: string; sales: number }[];
   topProducts: TopProduct[];
@@ -96,8 +95,6 @@ const EMPTY_STATS: StatsResponse = {
   previousRange: EMPTY_RANGE,
   historyRange: EMPTY_RANGE,
   historyMeta: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
-  monthlyTrend: [],
-  yearlyTrend: [],
   paymentBreakdown: [],
   history: [],
   topProducts: [],
@@ -130,6 +127,8 @@ export default function AdminDashboardPage() {
   const [customTo, setCustomTo] = useState('');
   const [historyPage, setHistoryPage] = useState(1);
   const [historyFilterOpen, setHistoryFilterOpen] = useState(false);
+  const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [statsModalPeriod, setStatsModalPeriod] = useState<StatsPeriodKey>('daily');
   const brandColor = 'var(--color-brand)';
   const gridColor = 'var(--color-line)';
   const tickColor = 'var(--color-ink-muted)';
@@ -162,9 +161,6 @@ export default function AdminDashboardPage() {
   const loading = statsQuery.isLoading;
   const paymentTotal = data.paymentBreakdown.reduce((sum, row) => sum + row.amount, 0);
   const chartEmpty = data.history.length === 0 || data.history.every((row) => row.sales === 0);
-  const monthlyEmpty = data.monthlyTrend.length === 0 || data.monthlyTrend.every((row) => row.sales === 0);
-  const maxYearSales = Math.max(0, ...data.yearlyTrend.map((row) => row.sales));
-  const currentYearKey = data.yearlyTrend[data.yearlyTrend.length - 1]?.year;
   const ordersHref = (range?: DateRange) =>
     range?.from ? `/admin/orders?from=${range.from}&to=${range.to}` : '/admin/orders';
   const cardHref = (key: keyof StatsResponse['summary']) =>
@@ -290,40 +286,58 @@ export default function AdminDashboardPage() {
           const currentValue = Number(data.summary[card.key]);
           const previousValue = Number(data.previous[card.key]);
           const changePct = previousValue > 0 ? ((currentValue - previousValue) / previousValue) * 100 : null;
+          const opensStatsModal = card.key === 'daily' || card.key === 'monthly' || card.key === 'yearly';
+          const cardContent = (
+            <div className='flex items-start justify-between gap-3'>
+              <div>
+                <p className='text-caption font-semibold text-ink-muted'>{card.label}</p>
+                {loading ? (
+                  <Skeleton className='mt-2 h-8 w-28' />
+                ) : (
+                  <h2 className='mt-2 text-2xl font-bold tabular-nums text-ink'>
+                    {currentValue.toLocaleString()}{' '}
+                    <span className='text-body-sm font-normal text-ink-muted'>{card.suffix}</span>
+                  </h2>
+                )}
+                {!loading && (
+                  <p className='mt-2 flex items-center gap-1.5 text-caption'>
+                    {changePct === null ? (
+                      <span className='font-bold text-ink-muted'>—</span>
+                    ) : (
+                      <span className={`inline-flex items-center gap-0.5 font-bold tabular-nums ${changePct >= 0 ? 'text-success-ink' : 'text-danger-ink'}`}>
+                        {changePct >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                        {changePct >= 0 ? '+' : ''}
+                        {changePct.toLocaleString('lo-LA', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
+                      </span>
+                    )}
+                    <span className='text-ink-muted'>ທຽບຊ່ວງກ່ອນ</span>
+                  </p>
+                )}
+              </div>
+              <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${card.tileClass}`}>
+                <Icon size={20} />
+              </span>
+            </div>
+          );
           return (
             <Card key={card.key} className='group transition-shadow hover:shadow-pop'>
-              <Link href={cardHref(card.key)} className='block' aria-label={`ເບິ່ງບິນຂອງ${card.label}`}>
-                <div className='flex items-start justify-between gap-3'>
-                  <div>
-                    <p className='text-caption font-semibold text-ink-muted'>{card.label}</p>
-                    {loading ? (
-                      <Skeleton className='mt-2 h-8 w-28' />
-                    ) : (
-                      <h2 className='mt-2 text-2xl font-bold tabular-nums text-ink'>
-                        {currentValue.toLocaleString()}{' '}
-                        <span className='text-body-sm font-normal text-ink-muted'>{card.suffix}</span>
-                      </h2>
-                    )}
-                    {!loading && (
-                      <p className='mt-2 flex items-center gap-1.5 text-caption'>
-                        {changePct === null ? (
-                          <span className='font-bold text-ink-muted'>—</span>
-                        ) : (
-                          <span className={`inline-flex items-center gap-0.5 font-bold tabular-nums ${changePct >= 0 ? 'text-success-ink' : 'text-danger-ink'}`}>
-                            {changePct >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                            {changePct >= 0 ? '+' : ''}
-                            {changePct.toLocaleString('lo-LA', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
-                          </span>
-                        )}
-                        <span className='text-ink-muted'>ທຽບຊ່ວງກ່ອນ</span>
-                      </p>
-                    )}
-                  </div>
-                  <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${card.tileClass}`}>
-                    <Icon size={20} />
-                  </span>
-                </div>
-              </Link>
+              {opensStatsModal ? (
+                <button
+                  type='button'
+                  className='block w-full rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+                  aria-label={`ເບິ່ງສະຖິຕິ${card.label}`}
+                  onClick={() => {
+                    setStatsModalPeriod(card.key as StatsPeriodKey);
+                    setStatsModalOpen(true);
+                  }}
+                >
+                  {cardContent}
+                </button>
+              ) : (
+                <Link href={cardHref(card.key)} className='block' aria-label={`ເບິ່ງບິນຂອງ${card.label}`}>
+                  {cardContent}
+                </Link>
+              )}
             </Card>
           );
         })}
@@ -365,84 +379,6 @@ export default function AdminDashboardPage() {
               </AreaChart>
             </ResponsiveContainer>
           )}
-        </div>
-      </Card>
-
-      <Card>
-        <div className='mb-5'>
-          <h3 className='flex items-center gap-2 text-lg font-bold text-ink'>
-            <BarChart3 size={20} className='text-brand-ink' /> ສະຖິຕິຍອດຂາຍລາຍເດືອນ ແລະ ລາຍປີ
-          </h3>
-          <p className='mt-0.5 text-caption text-ink-muted'>
-            ຍອດຂາຍສະສົມ 12 ເດືອນຍ້ອນຫຼັງ ແລະ ປຽບທຽບລາຍປີ 5 ປີ (ນັບສະເພາະບິນສຳເລັດ)
-          </p>
-        </div>
-        <div className='grid grid-cols-1 gap-6 lg:grid-cols-3'>
-          <div className='lg:col-span-2'>
-            <h4 className='mb-3 text-body-sm font-bold text-ink'>ລາຍເດືອນ (12 ເດືອນຍ້ອນຫຼັງ)</h4>
-            <div className='h-56 w-full md:h-64'>
-              {loading ? (
-                <Skeleton className='h-full w-full' />
-              ) : monthlyEmpty ? (
-                <div className='flex h-full items-center justify-center'>
-                  <EmptyState
-                    icon={<BarChart3 size={24} />}
-                    title='ຍັງບໍ່ມີຍອດຂາຍໃນຊ່ວງ 12 ເດືອນ'
-                    description='ຍອດຂາຍລາຍເດືອນຈະປາກົດທີ່ນີ້ຫຼັງມີບິນສຳເລັດແລ້ວ'
-                  />
-                </div>
-              ) : (
-                <ResponsiveContainer width='100%' height='100%'>
-                  <BarChart data={data.monthlyTrend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray='3 3' vertical={false} stroke={gridColor} />
-                    <XAxis dataKey='label' tickLine={false} axisLine={false} tick={{ fill: tickColor, fontSize: 11 }} interval={1} />
-                    <YAxis tickLine={false} axisLine={false} tick={{ fill: tickColor, fontSize: 12 }} />
-                    <Tooltip
-                      cursor={{ fill: 'var(--color-brand-subtle)' }}
-                      contentStyle={{ backgroundColor: 'var(--color-paper)', border: '1px solid var(--color-line)', borderRadius: '12px', boxShadow: 'var(--shadow-pop)', color: 'var(--color-ink)' }}
-                      formatter={(value) => [`${Number(value ?? 0).toLocaleString()} ກີບ`, 'ຍອດຂາຍ']}
-                    />
-                    <Bar dataKey='sales' fill={brandColor} radius={[6, 6, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              )}
-            </div>
-          </div>
-
-          <div>
-            <h4 className='mb-3 text-body-sm font-bold text-ink'>ລາຍປີ (5 ປີຍ້ອນຫຼັງ)</h4>
-            {loading ? (
-              <Skeleton className='h-40 w-full' />
-            ) : data.yearlyTrend.every((row) => row.sales === 0) ? (
-              <EmptyState icon={<Calendar size={24} />} title='ຍັງບໍ່ມີຂໍ້ມູນລາຍປີ' className='py-8' />
-            ) : (
-              <div className='space-y-4'>
-                {data.yearlyTrend
-                  .slice()
-                  .reverse()
-                  .map((row) => {
-                    const percent = maxYearSales > 0 ? Math.round((row.sales / maxYearSales) * 100) : 0;
-                    return (
-                      <div key={row.year}>
-                        <div className='mb-1.5 flex items-center justify-between gap-2'>
-                          <span className='text-body-sm font-bold tabular-nums text-ink'>{row.year}</span>
-                          <span className='text-caption tabular-nums text-ink-muted'>{row.orders} ບິນ</span>
-                        </div>
-                        <div className='h-2 w-full overflow-hidden rounded-pill bg-surface-muted'>
-                          <div
-                            className={`h-full rounded-pill ${row.year === currentYearKey ? 'bg-brand' : 'bg-info'}`}
-                            style={{ width: `${percent}%` }}
-                          />
-                        </div>
-                        <p className='mt-1 text-body-sm font-bold tabular-nums text-ink'>
-                          {row.sales.toLocaleString()} ກີບ
-                        </p>
-                      </div>
-                    );
-                  })}
-              </div>
-            )}
-          </div>
         </div>
       </Card>
 
@@ -640,6 +576,13 @@ export default function AdminDashboardPage() {
           </Card>
         </div>
       </div>
+
+      <StatsPeriodModal
+        key={`${statsModalPeriod}-${statsModalOpen ? 'open' : 'closed'}`}
+        open={statsModalOpen}
+        initialPeriod={statsModalPeriod}
+        onClose={() => setStatsModalOpen(false)}
+      />
 
       <HistoryFilterModal
         key={historyFilterOpen ? 'open' : 'closed'}

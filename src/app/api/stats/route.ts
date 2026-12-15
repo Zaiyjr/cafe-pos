@@ -16,6 +16,7 @@ import {
   startOfLaoWeek,
   startOfLaoYear,
   startOfLaoYearOffset,
+  zonedParts,
 } from '@/lib/dates';
 import { resolveOrderItemName } from '@/lib/orderDisplay';
 import { PAYMENT_METHODS } from '@/lib/orders';
@@ -92,7 +93,12 @@ export async function GET(request: Request) {
     let rangeEnd: Date;
     let previousRangeStart: Date;
     let previousRangeEnd: Date;
-    if (period === 'yearly') {
+    if (period === 'daily') {
+      rangeStart = dayStart;
+      rangeEnd = addDays(dayStart, 1);
+      previousRangeStart = addDays(dayStart, -1);
+      previousRangeEnd = dayStart;
+    } else if (period === 'yearly') {
       rangeStart = startOfLaoYear(now);
       rangeEnd = endOfLaoYearExclusive(now);
       previousRangeStart = startOfLaoYearOffset(now, -1);
@@ -151,23 +157,46 @@ export async function GET(request: Request) {
       };
     });
 
-    const salesByDay = new Map<string, number>();
-    const salesByMonth = new Map<string, number>();
+    const salesByDay = new Map<string, { sales: number; orders: number }>();
+    const salesByMonth = new Map<string, { sales: number; orders: number }>();
+    const salesByHour = new Map<number, { sales: number; orders: number }>();
     for (const order of ordersInRange) {
       const amount = toMoneyNumber(order.finalAmount);
       const dayKey = laoDateKey(order.createdAt);
-      salesByDay.set(dayKey, (salesByDay.get(dayKey) ?? 0) + amount);
+      const dayRow = salesByDay.get(dayKey) ?? { sales: 0, orders: 0 };
+      dayRow.sales += amount;
+      dayRow.orders += 1;
+      salesByDay.set(dayKey, dayRow);
       const monthKey = laoMonthKey(order.createdAt);
-      salesByMonth.set(monthKey, (salesByMonth.get(monthKey) ?? 0) + amount);
+      const monthRow = salesByMonth.get(monthKey) ?? { sales: 0, orders: 0 };
+      monthRow.sales += amount;
+      monthRow.orders += 1;
+      salesByMonth.set(monthKey, monthRow);
+      const hour = zonedParts(order.createdAt).hour;
+      const hourRow = salesByHour.get(hour) ?? { sales: 0, orders: 0 };
+      hourRow.sales += amount;
+      hourRow.orders += 1;
+      salesByHour.set(hour, hourRow);
     }
 
-    let history: { date: string; sales: number }[];
-    if (period === 'yearly') {
+    let history: { date: string; sales: number; orders: number }[];
+    if (period === 'daily') {
+      history = Array.from({ length: 24 }, (_, hour) => {
+        const row = salesByHour.get(hour);
+        return {
+          date: `${String(hour).padStart(2, '0')}:00`,
+          sales: roundMoney(row?.sales ?? 0),
+          orders: row?.orders ?? 0,
+        };
+      });
+    } else if (period === 'yearly') {
       history = Array.from({ length: 12 }, (_, index) => {
         const monthStart = startOfLaoMonthOffset(rangeStart, index);
+        const row = salesByMonth.get(laoMonthKey(monthStart));
         return {
           date: laoMonths[index],
-          sales: roundMoney(salesByMonth.get(laoMonthKey(monthStart)) ?? 0),
+          sales: roundMoney(row?.sales ?? 0),
+          orders: row?.orders ?? 0,
         };
       });
     } else {
@@ -176,10 +205,14 @@ export async function GET(request: Request) {
         days.push(cursor);
       }
       const isMonthlyView = period === 'monthly';
-      history = days.map((day) => ({
-        date: isMonthlyView ? String(laoDayOfMonth(day)) : laoDays[laoWeekday(day)],
-        sales: roundMoney(salesByDay.get(laoDateKey(day)) ?? 0),
-      }));
+      history = days.map((day) => {
+        const row = salesByDay.get(laoDateKey(day));
+        return {
+          date: isMonthlyView ? String(laoDayOfMonth(day)) : laoDays[laoWeekday(day)],
+          sales: roundMoney(row?.sales ?? 0),
+          orders: row?.orders ?? 0,
+        };
+      });
     }
 
     // [3]. ສິນຄ້າຂາຍດີ — ສະເພາະບິນ COMPLETED ໃນຊ່ວງທີ່ເລືອກ
@@ -336,64 +369,6 @@ export async function GET(request: Request) {
       };
     });
 
-    // [5]. ສະຖິຕິລາຍເດືອນ (12 ເດືອນຍ້ອນຫຼັງ) ແລະ ລາຍປີ (5 ປີ) — ນັບສະເພາະ COMPLETED
-    const monthlyTrendStart = startOfLaoMonthOffset(now, -11);
-    const yearlyTrendStart = startOfLaoYearOffset(now, -4);
-    const [monthlyTrendOrders, yearlyTrendOrders] = await Promise.all([
-      prisma.order.findMany({
-        where: {
-          ...completedOnly,
-          createdAt: { gte: monthlyTrendStart, lt: startOfLaoMonthOffset(now, 1) },
-        },
-        select: { createdAt: true, finalAmount: true },
-      }),
-      prisma.order.findMany({
-        where: {
-          ...completedOnly,
-          createdAt: { gte: yearlyTrendStart, lt: startOfLaoYearOffset(now, 1) },
-        },
-        select: { createdAt: true, finalAmount: true },
-      }),
-    ]);
-
-    const monthlySalesByMonth = new Map<string, { sales: number; orders: number }>();
-    for (const order of monthlyTrendOrders) {
-      const monthKey = laoMonthKey(order.createdAt);
-      const row = monthlySalesByMonth.get(monthKey) ?? { sales: 0, orders: 0 };
-      row.sales += toMoneyNumber(order.finalAmount);
-      row.orders += 1;
-      monthlySalesByMonth.set(monthKey, row);
-    }
-    const monthlyTrend = Array.from({ length: 12 }, (_, index) => {
-      const monthKey = laoMonthKey(startOfLaoMonthOffset(monthlyTrendStart, index));
-      const row = monthlySalesByMonth.get(monthKey);
-      return {
-        month: monthKey,
-        label: `${laoMonths[Number(monthKey.slice(5, 7)) - 1]} ${monthKey.slice(0, 4)}`,
-        sales: roundMoney(row?.sales ?? 0),
-        orders: row?.orders ?? 0,
-      };
-    });
-
-    const yearlySalesByYear = new Map<string, { sales: number; orders: number }>();
-    for (const order of yearlyTrendOrders) {
-      const yearKey = laoMonthKey(order.createdAt).slice(0, 4);
-      const row = yearlySalesByYear.get(yearKey) ?? { sales: 0, orders: 0 };
-      row.sales += toMoneyNumber(order.finalAmount);
-      row.orders += 1;
-      yearlySalesByYear.set(yearKey, row);
-    }
-    const currentYear = Number(laoMonthKey(now).slice(0, 4));
-    const yearlyTrend = Array.from({ length: 5 }, (_, index) => {
-      const yearKey = String(currentYear - 4 + index);
-      const row = yearlySalesByYear.get(yearKey);
-      return {
-        year: yearKey,
-        sales: roundMoney(row?.sales ?? 0),
-        orders: row?.orders ?? 0,
-      };
-    });
-
     const orderCount = periodAgg._count._all;
     const totalInRange = toMoneyNumber(periodAgg._sum.finalAmount);
     const previousOrderCount = previousPeriodAgg._count._all;
@@ -442,8 +417,6 @@ export async function GET(request: Request) {
         total: historyTotal,
         totalPages: Math.max(1, Math.ceil(historyTotal / HISTORY_PAGE_SIZE)),
       },
-      monthlyTrend,
-      yearlyTrend,
     });
   } catch (error) {
     const denied = tenantErrorResponse(error);
