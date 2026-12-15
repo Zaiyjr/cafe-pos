@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api, queryKeys, type OrderStatus } from '@/lib/api';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { useSession } from 'next-auth/react';
+import Link from 'next/link';
 import {
   BarChart3,
   CalendarDays,
@@ -11,7 +12,9 @@ import {
   Calendar,
   History,
   ReceiptText,
+  RefreshCw,
   SearchX,
+  TrendingDown,
   TrendingUp,
   Trophy,
   Wallet,
@@ -19,6 +22,7 @@ import {
 } from 'lucide-react';
 import {
   Badge,
+  Button,
   ButtonLink,
   Card,
   EmptyState,
@@ -48,6 +52,7 @@ interface RecentOrder {
   items: { productName?: string; name?: string; quantity: number }[];
 }
 interface PaymentBreakdown { method: string; amount: number; count: number; }
+interface DateRange { from: string; to: string; }
 interface StatsResponse {
   summary: {
     daily: number;
@@ -57,14 +62,33 @@ interface StatsResponse {
     orderCount: number;
     averageTicket: number;
   };
+  previous: {
+    daily: number;
+    weekly: number;
+    monthly: number;
+    yearly: number;
+    orderCount: number;
+    averageTicket: number;
+  };
+  ranges: Record<'daily' | 'weekly' | 'monthly' | 'yearly', DateRange>;
+  range: DateRange;
+  previousRange: DateRange;
+  historyRange: DateRange;
   paymentBreakdown: PaymentBreakdown[];
   history: { date: string; sales: number }[];
   topProducts: TopProduct[];
   recentOrders: RecentOrder[];
 }
 
+const EMPTY_RANGE: DateRange = { from: '', to: '' };
+
 const EMPTY_STATS: StatsResponse = {
   summary: { daily: 0, weekly: 0, monthly: 0, yearly: 0, orderCount: 0, averageTicket: 0 },
+  previous: { daily: 0, weekly: 0, monthly: 0, yearly: 0, orderCount: 0, averageTicket: 0 },
+  ranges: { daily: EMPTY_RANGE, weekly: EMPTY_RANGE, monthly: EMPTY_RANGE, yearly: EMPTY_RANGE },
+  range: EMPTY_RANGE,
+  previousRange: EMPTY_RANGE,
+  historyRange: EMPTY_RANGE,
   paymentBreakdown: [],
   history: [],
   topProducts: [],
@@ -78,14 +102,13 @@ const summaryCards: {
   icon: LucideIcon;
   tileClass: string;
   suffix: string;
-  caption?: string;
 }[] = [
   { key: 'daily', label: 'ຍອດຂາຍມື້ນີ້', icon: CalendarDays, tileClass: 'bg-brand-subtle text-brand-ink', suffix: 'ກີບ' },
   { key: 'weekly', label: 'ຍອດຂາຍອາທິດນີ້', icon: CalendarRange, tileClass: 'bg-accent-subtle text-accent-ink', suffix: 'ກີບ' },
   { key: 'monthly', label: 'ຍອດຂາຍເດືອນນີ້', icon: TrendingUp, tileClass: 'bg-success-subtle text-success-ink', suffix: 'ກີບ' },
   { key: 'yearly', label: 'ຍອດຂາຍປີນີ້', icon: Calendar, tileClass: 'bg-info-subtle text-info-ink', suffix: 'ກີບ' },
-  { key: 'orderCount', label: 'ຈຳນວນບິນສຳເລັດ', icon: ReceiptText, tileClass: 'bg-info-subtle text-info-ink', suffix: 'ບິນ', caption: 'ຕາມຊ່ວງທີ່ເລືອກ' },
-  { key: 'averageTicket', label: 'ຍອດສະເລ່ຍ / ບິນ', icon: Wallet, tileClass: 'bg-warning-subtle text-warning-ink', suffix: 'ກີບ', caption: 'ຕາມຊ່ວງທີ່ເລືອກ' },
+  { key: 'orderCount', label: 'ຈຳນວນບິນສຳເລັດ', icon: ReceiptText, tileClass: 'bg-info-subtle text-info-ink', suffix: 'ບິນ' },
+  { key: 'averageTicket', label: 'ຍອດສະເລ່ຍ / ບິນ', icon: Wallet, tileClass: 'bg-warning-subtle text-warning-ink', suffix: 'ກີບ' },
 ];
 
 const historyTabs = [
@@ -124,6 +147,18 @@ export default function AdminDashboardPage() {
   const data = statsQuery.data ?? EMPTY_STATS;
   const loading = statsQuery.isLoading;
   const paymentTotal = data.paymentBreakdown.reduce((sum, row) => sum + row.amount, 0);
+  const chartEmpty = data.history.length === 0 || data.history.every((row) => row.sales === 0);
+  const visibleRecentOrders = data.recentOrders.slice(0, 10);
+  const ordersHref = (range?: DateRange) =>
+    range?.from ? `/admin/orders?from=${range.from}&to=${range.to}` : '/admin/orders';
+  const cardHref = (key: keyof StatsResponse['summary']) =>
+    key === 'daily' || key === 'weekly' || key === 'monthly' || key === 'yearly'
+      ? ordersHref(data.ranges[key])
+      : ordersHref(data.range);
+  const errorMessage =
+    statsQuery.error instanceof Error && !statsQuery.error.message.toLowerCase().includes('fetch')
+      ? statsQuery.error.message
+      : 'ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server';
 
   if (session?.user && !session.user.isSuperAdmin && !(session.user.permissions || []).includes('VIEW_SALES')) {
     return (
@@ -131,6 +166,28 @@ export default function AdminDashboardPage() {
         <Card className='mx-auto max-w-md p-8 text-center'>
           <h1 className='mb-2 text-xl font-bold text-ink'>ບໍ່ມີສິດເບິ່ງຍອດຂາຍ</h1>
           <p className='text-body-sm text-ink-muted'>ຕ້ອງການສິດ VIEW_SALES ເພື່ອເຂົ້າໜ້າ Dashboard</p>
+        </Card>
+      </div>
+    );
+  }
+
+  if (statsQuery.isError) {
+    return (
+      <div className='p-4 md:p-8'>
+        <Card className='mx-auto max-w-md p-8 text-center'>
+          <span className='mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg bg-danger-subtle text-danger-ink'>
+            <SearchX size={24} />
+          </span>
+          <h1 className='mb-2 text-xl font-bold text-ink'>ບໍ່ສາມາດໂຫຼດຂໍ້ມູນໄດ້</h1>
+          <p className='text-body-sm text-ink-muted'>{errorMessage}</p>
+          <Button
+            variant='primary'
+            className='mt-5'
+            onClick={() => void statsQuery.refetch()}
+            leftIcon={<RefreshCw size={18} />}
+          >
+            ລອງໃໝ່
+          </Button>
         </Card>
       </div>
     );
@@ -146,6 +203,11 @@ export default function AdminDashboardPage() {
           <div>
             <h1 className='text-2xl font-bold tracking-tight text-ink md:text-3xl'>Dashboard ຍອດຂາຍ - {session?.user?.tenantName || 'Cafe POS'}</h1>
             <p className='mt-0.5 text-body-sm text-ink-muted'>ວິເຄາະສະຖິຕິການຂາຍ, ລາຍຮັບ ແລະ ປະຫວັດບິນຍ້ອນຫຼັງ</p>
+            {statsQuery.dataUpdatedAt > 0 && (
+              <p className='mt-1 text-caption tabular-nums text-ink-muted'>
+                ອັບເດດລ່າສຸດ {new Date(statsQuery.dataUpdatedAt).toLocaleTimeString('lo-LA', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              </p>
+            )}
           </div>
         </div>
         <div className='flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center'>
@@ -156,6 +218,15 @@ export default function AdminDashboardPage() {
               <option value='yearly'>ສະຖິຕິປີນີ້</option>
             </Select>
           </div>
+          <Button
+            variant='secondary'
+            size='md'
+            onClick={() => void statsQuery.refetch()}
+            disabled={statsQuery.isFetching}
+            leftIcon={<RefreshCw size={20} className={statsQuery.isFetching ? 'animate-spin' : undefined} />}
+          >
+            ໂຫຼດໃໝ່
+          </Button>
           <ButtonLink
             href='/admin/orders'
             variant='secondary'
@@ -170,21 +241,43 @@ export default function AdminDashboardPage() {
       <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:grid-cols-6'>
         {summaryCards.map((card) => {
           const Icon = card.icon;
+          const currentValue = Number(data.summary[card.key]);
+          const previousValue = Number(data.previous[card.key]);
+          const changePct = previousValue > 0 ? ((currentValue - previousValue) / previousValue) * 100 : null;
           return (
             <Card key={card.key} className='group transition-shadow hover:shadow-pop'>
-              <div className='flex items-start justify-between gap-3'>
-                <div>
-                  <p className='text-caption font-semibold text-ink-muted'>{card.label}</p>
-                  <h2 className='mt-2 text-2xl font-bold tabular-nums text-ink'>
-                    {Number(data.summary[card.key]).toLocaleString()}{' '}
-                    <span className='text-body-sm font-normal text-ink-muted'>{card.suffix}</span>
-                  </h2>
-                  {card.caption && <p className='mt-1 text-caption text-ink-muted'>{card.caption}</p>}
+              <Link href={cardHref(card.key)} className='block' aria-label={`ເບິ່ງບິນຂອງ${card.label}`}>
+                <div className='flex items-start justify-between gap-3'>
+                  <div>
+                    <p className='text-caption font-semibold text-ink-muted'>{card.label}</p>
+                    {loading ? (
+                      <Skeleton className='mt-2 h-8 w-28' />
+                    ) : (
+                      <h2 className='mt-2 text-2xl font-bold tabular-nums text-ink'>
+                        {currentValue.toLocaleString()}{' '}
+                        <span className='text-body-sm font-normal text-ink-muted'>{card.suffix}</span>
+                      </h2>
+                    )}
+                    {!loading && (
+                      <p className='mt-2 flex items-center gap-1.5 text-caption'>
+                        {changePct === null ? (
+                          <span className='font-bold text-ink-muted'>—</span>
+                        ) : (
+                          <span className={`inline-flex items-center gap-0.5 font-bold tabular-nums ${changePct >= 0 ? 'text-success-ink' : 'text-danger-ink'}`}>
+                            {changePct >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
+                            {changePct >= 0 ? '+' : ''}
+                            {changePct.toLocaleString('lo-LA', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
+                          </span>
+                        )}
+                        <span className='text-ink-muted'>ທຽບຊ່ວງກ່ອນ</span>
+                      </p>
+                    )}
+                  </div>
+                  <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${card.tileClass}`}>
+                    <Icon size={20} />
+                  </span>
                 </div>
-                <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${card.tileClass}`}>
-                  <Icon size={20} />
-                </span>
-              </div>
+              </Link>
             </Card>
           );
         })}
@@ -198,6 +291,14 @@ export default function AdminDashboardPage() {
         <div className='h-64 w-full md:h-80'>
           {loading ? (
             <Skeleton className='h-full w-full' />
+          ) : chartEmpty ? (
+            <div className='flex h-full items-center justify-center'>
+              <EmptyState
+                icon={<TrendingUp size={24} />}
+                title='ຍັງບໍ່ມີຍອດຂາຍໃນຊ່ວງນີ້'
+                description='ຍອດຂາຍຈະປາກົດທີ່ນີ້ຫຼັງມີບິນສຳເລັດແລ້ວ'
+              />
+            </div>
           ) : (
             <ResponsiveContainer width='100%' height='100%'>
               <AreaChart data={data.history} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -283,7 +384,7 @@ export default function AdminDashboardPage() {
                   </TR>
                 </THead>
                 <TBody>
-                  {data.recentOrders?.map((order) => {
+                  {visibleRecentOrders.map((order) => {
                     const status = ORDER_STATUS_META[order.status];
                     return (
                       <TR key={order.id}>
@@ -332,6 +433,18 @@ export default function AdminDashboardPage() {
                 </TBody>
               </Table>
             </TableWrap>
+            {data.recentOrders.length > 0 && (
+              <div className='mt-4 flex justify-end'>
+                <ButtonLink
+                  href={ordersHref(data.historyRange)}
+                  variant='secondary'
+                  size='sm'
+                  leftIcon={<ReceiptText size={16} />}
+                >
+                  ເບິ່ງບິນທັງໝົດ
+                </ButtonLink>
+              </div>
+            )}
           </div>
         </Card>
 

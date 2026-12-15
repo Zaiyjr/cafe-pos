@@ -64,6 +64,11 @@ export function startOfLaoYear(date: Date = new Date()): Date {
   return laoDate(p.year, 0, 1);
 }
 
+export function startOfLaoYearOffset(date: Date, offset: number): Date {
+  const p = zonedParts(date);
+  return laoDate(p.year + offset, 0, 1);
+}
+
 export function endOfLaoYearExclusive(date: Date = new Date()): Date {
   const p = zonedParts(date);
   return laoDate(p.year + 1, 0, 1);
