@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { requirePermission, PERMISSIONS, tenantErrorResponse } from '@/lib/tenant';
 import {
   addDays,
+  laoDate,
   endOfLaoYearExclusive,
   laoDateKey,
   laoDayOfMonth,
@@ -15,6 +16,8 @@ import {
   startOfLaoMonthOffset,
   startOfLaoWeek,
   startOfLaoYear,
+  startOfLaoYearOffset,
+  zonedParts,
 } from '@/lib/dates';
 import { resolveOrderItemName } from '@/lib/orderDisplay';
 import { PAYMENT_METHODS } from '@/lib/orders';
@@ -35,42 +38,109 @@ export async function GET(request: Request) {
     const historyPeriod = searchParams.get('historyPeriod') || 'daily';
     const selectedDate = searchParams.get('selectedDate');
     const selectedMonth = searchParams.get('selectedMonth');
+    const selectedFrom = searchParams.get('selectedFrom');
+    const selectedTo = searchParams.get('selectedTo');
+    const historyPageParam = Number.parseInt(searchParams.get('historyPage') ?? '1', 10);
+    const historyPage = Number.isFinite(historyPageParam) && historyPageParam > 0 ? historyPageParam : 1;
+    const selectedYearParam = searchParams.get('selectedYear');
+    const selectedYear =
+      selectedYearParam && /^\d{4}$/.test(selectedYearParam) && Number(selectedYearParam) >= 2000 && Number(selectedYearParam) <= 2100
+        ? Number(selectedYearParam)
+        : null;
+    const historyYearParam = searchParams.get('historyYear');
+    const historyYear =
+      historyYearParam && /^\d{4}$/.test(historyYearParam) && Number(historyYearParam) >= 2000 && Number(historyYearParam) <= 2100
+        ? Number(historyYearParam)
+        : null;
 
     const now = new Date();
     const completedOnly = { tenantId, status: 'COMPLETED' as const };
 
     // [1]. Summary cards — ນັບສະເພາະບິນ COMPLETED ດ້ວຍຍອດສຸດທ້າຍ (finalAmount)
-    const [daily, weekly, monthly, yearly] = await Promise.all([
-      prisma.order.aggregate({
-        _sum: { finalAmount: true },
-        where: { ...completedOnly, createdAt: { gte: startOfLaoDay(now) } },
-      }),
-      prisma.order.aggregate({
-        _sum: { finalAmount: true },
-        where: { ...completedOnly, createdAt: { gte: startOfLaoWeek(now) } },
-      }),
-      prisma.order.aggregate({
-        _sum: { finalAmount: true },
-        where: { ...completedOnly, createdAt: { gte: startOfLaoMonth(now) } },
-      }),
-      prisma.order.aggregate({
-        _sum: { finalAmount: true },
-        where: { ...completedOnly, createdAt: { gte: startOfLaoYear(now) } },
-      }),
-    ]);
+    // ພ້ອມຍອດຊ່ວງກ່ອນທີ່ສອດຄ້ອງກັນ (ມື້ວານ/ອາທິດກ່ອນ/ເດືອນກ່ອນ/ປີກ່ອນ) ສຳລັບ % ປຽບທຽບ
+    const dayStart = startOfLaoDay(now);
+    const weekStart = startOfLaoWeek(now);
+    const monthStart = startOfLaoMonth(now);
+    const yearStart = startOfLaoYear(now);
+    const yearlySummaryStart =
+      period === 'yearly' && selectedYear !== null ? laoDate(selectedYear, 0, 1) : yearStart;
+    const previousYearlySummaryStart =
+      period === 'yearly' && selectedYear !== null ? laoDate(selectedYear - 1, 0, 1) : startOfLaoYearOffset(now, -1);
+    const [daily, weekly, monthly, yearly, previousDaily, previousWeekly, previousMonthly, previousYearly] =
+      await Promise.all([
+        prisma.order.aggregate({
+          _sum: { finalAmount: true },
+          where: { ...completedOnly, createdAt: { gte: dayStart } },
+        }),
+        prisma.order.aggregate({
+          _sum: { finalAmount: true },
+          where: { ...completedOnly, createdAt: { gte: weekStart } },
+        }),
+        prisma.order.aggregate({
+          _sum: { finalAmount: true },
+          where: { ...completedOnly, createdAt: { gte: monthStart } },
+        }),
+        prisma.order.aggregate({
+          _sum: { finalAmount: true },
+          where: {
+            ...completedOnly,
+            createdAt:
+              period === 'yearly' && selectedYear !== null
+                ? { gte: yearlySummaryStart, lt: laoDate(selectedYear + 1, 0, 1) }
+                : { gte: yearlySummaryStart },
+          },
+        }),
+        prisma.order.aggregate({
+          _sum: { finalAmount: true },
+          where: { ...completedOnly, createdAt: { gte: addDays(dayStart, -1), lt: dayStart } },
+        }),
+        prisma.order.aggregate({
+          _sum: { finalAmount: true },
+          where: { ...completedOnly, createdAt: { gte: addDays(weekStart, -7), lt: weekStart } },
+        }),
+        prisma.order.aggregate({
+          _sum: { finalAmount: true },
+          where: { ...completedOnly, createdAt: { gte: startOfLaoMonthOffset(now, -1), lt: monthStart } },
+        }),
+        prisma.order.aggregate({
+          _sum: { finalAmount: true },
+          where: { ...completedOnly, createdAt: { gte: previousYearlySummaryStart, lt: yearlySummaryStart } },
+        }),
+      ]);
 
     // [2]. ໄລຍະຂອງກາຟຕາມ period — ໃຊ້ຮ່ວມກັບ orderCount/averageTicket/paymentBreakdown
+    // ພ້ອມໄລຍະກ່ອນໜ້າທີ່ສອດຄ້ອງກັນ ສຳລັບປຽບທຽບຈຳນວນບິນ/ຍອດສະເລ່ຍ
     let rangeStart: Date;
     let rangeEnd: Date;
-    if (period === 'yearly') {
-      rangeStart = startOfLaoYear(now);
-      rangeEnd = endOfLaoYearExclusive(now);
+    let previousRangeStart: Date;
+    let previousRangeEnd: Date;
+    if (period === 'daily') {
+      rangeStart = dayStart;
+      rangeEnd = addDays(dayStart, 1);
+      previousRangeStart = addDays(dayStart, -1);
+      previousRangeEnd = dayStart;
+    } else if (period === 'yearly') {
+      if (selectedYear !== null) {
+        rangeStart = laoDate(selectedYear, 0, 1);
+        rangeEnd = laoDate(selectedYear + 1, 0, 1);
+        previousRangeStart = laoDate(selectedYear - 1, 0, 1);
+        previousRangeEnd = rangeStart;
+      } else {
+        rangeStart = startOfLaoYear(now);
+        rangeEnd = endOfLaoYearExclusive(now);
+        previousRangeStart = startOfLaoYearOffset(now, -1);
+        previousRangeEnd = rangeStart;
+      }
     } else if (period === 'monthly') {
       rangeStart = startOfLaoMonth(now);
       rangeEnd = startOfLaoMonthOffset(now, 1);
+      previousRangeStart = startOfLaoMonthOffset(now, -1);
+      previousRangeEnd = rangeStart;
     } else {
       rangeStart = startOfLaoWeek(now);
       rangeEnd = addDays(rangeStart, 7);
+      previousRangeStart = addDays(rangeStart, -7);
+      previousRangeEnd = rangeStart;
     }
 
     const completedInRange = {
@@ -78,11 +148,19 @@ export async function GET(request: Request) {
       createdAt: { gte: rangeStart, lt: rangeEnd },
     };
 
-    const [periodAgg, paymentGroups, ordersInRange] = await Promise.all([
+    const [periodAgg, previousPeriodAgg, paymentGroups, ordersInRange] = await Promise.all([
       prisma.order.aggregate({
         _sum: { finalAmount: true },
         _count: { _all: true },
         where: completedInRange,
+      }),
+      prisma.order.aggregate({
+        _sum: { finalAmount: true },
+        _count: { _all: true },
+        where: {
+          ...completedOnly,
+          createdAt: { gte: previousRangeStart, lt: previousRangeEnd },
+        },
       }),
       prisma.order.groupBy({
         by: ['paymentMethod'],
@@ -107,23 +185,46 @@ export async function GET(request: Request) {
       };
     });
 
-    const salesByDay = new Map<string, number>();
-    const salesByMonth = new Map<string, number>();
+    const salesByDay = new Map<string, { sales: number; orders: number }>();
+    const salesByMonth = new Map<string, { sales: number; orders: number }>();
+    const salesByHour = new Map<number, { sales: number; orders: number }>();
     for (const order of ordersInRange) {
       const amount = toMoneyNumber(order.finalAmount);
       const dayKey = laoDateKey(order.createdAt);
-      salesByDay.set(dayKey, (salesByDay.get(dayKey) ?? 0) + amount);
+      const dayRow = salesByDay.get(dayKey) ?? { sales: 0, orders: 0 };
+      dayRow.sales += amount;
+      dayRow.orders += 1;
+      salesByDay.set(dayKey, dayRow);
       const monthKey = laoMonthKey(order.createdAt);
-      salesByMonth.set(monthKey, (salesByMonth.get(monthKey) ?? 0) + amount);
+      const monthRow = salesByMonth.get(monthKey) ?? { sales: 0, orders: 0 };
+      monthRow.sales += amount;
+      monthRow.orders += 1;
+      salesByMonth.set(monthKey, monthRow);
+      const hour = zonedParts(order.createdAt).hour;
+      const hourRow = salesByHour.get(hour) ?? { sales: 0, orders: 0 };
+      hourRow.sales += amount;
+      hourRow.orders += 1;
+      salesByHour.set(hour, hourRow);
     }
 
-    let history: { date: string; sales: number }[];
-    if (period === 'yearly') {
+    let history: { date: string; sales: number; orders: number }[];
+    if (period === 'daily') {
+      history = Array.from({ length: 24 }, (_, hour) => {
+        const row = salesByHour.get(hour);
+        return {
+          date: `${String(hour).padStart(2, '0')}:00`,
+          sales: roundMoney(row?.sales ?? 0),
+          orders: row?.orders ?? 0,
+        };
+      });
+    } else if (period === 'yearly') {
       history = Array.from({ length: 12 }, (_, index) => {
         const monthStart = startOfLaoMonthOffset(rangeStart, index);
+        const row = salesByMonth.get(laoMonthKey(monthStart));
         return {
           date: laoMonths[index],
-          sales: roundMoney(salesByMonth.get(laoMonthKey(monthStart)) ?? 0),
+          sales: roundMoney(row?.sales ?? 0),
+          orders: row?.orders ?? 0,
         };
       });
     } else {
@@ -132,10 +233,14 @@ export async function GET(request: Request) {
         days.push(cursor);
       }
       const isMonthlyView = period === 'monthly';
-      history = days.map((day) => ({
-        date: isMonthlyView ? String(laoDayOfMonth(day)) : laoDays[laoWeekday(day)],
-        sales: roundMoney(salesByDay.get(laoDateKey(day)) ?? 0),
-      }));
+      history = days.map((day) => {
+        const row = salesByDay.get(laoDateKey(day));
+        return {
+          date: isMonthlyView ? String(laoDayOfMonth(day)) : laoDays[laoWeekday(day)],
+          sales: roundMoney(row?.sales ?? 0),
+          orders: row?.orders ?? 0,
+        };
+      });
     }
 
     // [3]. ສິນຄ້າຂາຍດີ — ສະເພາະບິນ COMPLETED ໃນຊ່ວງທີ່ເລືອກ
@@ -177,15 +282,40 @@ export async function GET(request: Request) {
       .slice(0, 5);
 
     // [4]. ປະຫວັດບິນຍ້ອນຫຼັງ — ສະແດງທຸກສະຖານະ (ຍົກເລີກກໍ່ເຫັນ) ແຕ່ບໍ່ຖືກນັບໃນຍອດ
-    let historyStart = startOfLaoDay(now);
-    let historyEnd = addDays(historyStart, 1);
+    // ຮອງຮັບ preset ອະດີດ (ມື້ວານ/ອາທິດກ່ອນ/ເດືອນກ່ອນ) ແລະ ຊ່ວງ custom_range (selectedFrom..selectedTo)
+    const HISTORY_PAGE_SIZE = 20;
+    let historyStart = dayStart;
+    let historyEnd = addDays(dayStart, 1);
 
     if (historyPeriod === 'weekly') {
-      historyStart = startOfLaoWeek(now);
-      historyEnd = addDays(historyStart, 7);
+      historyStart = weekStart;
+      historyEnd = addDays(weekStart, 7);
     } else if (historyPeriod === 'monthly') {
-      historyStart = startOfLaoMonth(now);
+      historyStart = monthStart;
       historyEnd = startOfLaoMonthOffset(now, 1);
+    } else if (historyPeriod === 'yesterday') {
+      historyStart = addDays(dayStart, -1);
+      historyEnd = dayStart;
+    } else if (historyPeriod === 'last_week') {
+      historyStart = addDays(weekStart, -7);
+      historyEnd = weekStart;
+    } else if (historyPeriod === 'last_month') {
+      historyStart = startOfLaoMonthOffset(now, -1);
+      historyEnd = monthStart;
+    } else if (historyPeriod === 'last_12_months') {
+      historyStart = startOfLaoMonthOffset(now, -11);
+      historyEnd = startOfLaoMonthOffset(now, 1);
+    } else if (historyPeriod === 'year') {
+      if (historyYear !== null) {
+        historyStart = laoDate(historyYear, 0, 1);
+        historyEnd = laoDate(historyYear + 1, 0, 1);
+      } else {
+        historyStart = yearStart;
+        historyEnd = startOfLaoYearOffset(now, 1);
+      }
+    } else if (historyPeriod === 'last_year') {
+      historyStart = startOfLaoYearOffset(now, -1);
+      historyEnd = yearStart;
     } else if (historyPeriod === 'custom_date' && selectedDate) {
       const start = startOfLaoDateKey(selectedDate);
       if (start) {
@@ -198,13 +328,28 @@ export async function GET(request: Request) {
         historyStart = range.start;
         historyEnd = range.end;
       }
+    } else if (historyPeriod === 'custom_range') {
+      const fromStart = selectedFrom ? startOfLaoDateKey(selectedFrom) : null;
+      const toStart = selectedTo ? startOfLaoDateKey(selectedTo) : null;
+      if (fromStart && toStart && fromStart <= toStart) {
+        historyStart = fromStart;
+        historyEnd = addDays(toStart, 1);
+        // ຈຳກັດຊ່ວງສູງສຸດ 366 ວັນ — ກັນການສະແກນປະຫວັດທີ່ໃຫຍ່ເກີນ
+        const maxEnd = addDays(fromStart, 366);
+        if (historyEnd > maxEnd) {
+          historyEnd = maxEnd;
+        }
+      }
     }
 
-    const recentOrders = await prisma.order.findMany({
-      where: { tenantId, createdAt: { gte: historyStart, lt: historyEnd } },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-      select: {
+    const historyWhere = { tenantId, createdAt: { gte: historyStart, lt: historyEnd } };
+    const [recentOrders, historyTotal] = await Promise.all([
+      prisma.order.findMany({
+        where: historyWhere,
+        orderBy: { createdAt: 'desc' },
+        skip: (historyPage - 1) * HISTORY_PAGE_SIZE,
+        take: HISTORY_PAGE_SIZE,
+        select: {
         id: true,
         orderNumber: true,
         status: true,
@@ -215,21 +360,23 @@ export async function GET(request: Request) {
         createdAt: true,
         voidReason: true,
         user: { select: { name: true } },
-        items: {
-          select: {
-            quantity: true,
-            price: true,
-            productName: true,
-            product: {
-              select: {
-                name: true,
-                category: { select: { name: true } },
+          items: {
+            select: {
+              quantity: true,
+              price: true,
+              productName: true,
+              product: {
+                select: {
+                  name: true,
+                  category: { select: { name: true } },
+                },
               },
             },
           },
         },
-      },
-    });
+      }),
+      prisma.order.count({ where: historyWhere }),
+    ]);
 
     const formattedRecentOrders = recentOrders.map((order) => {
       const categories = new Set(
@@ -257,6 +404,14 @@ export async function GET(request: Request) {
 
     const orderCount = periodAgg._count._all;
     const totalInRange = toMoneyNumber(periodAgg._sum.finalAmount);
+    const previousOrderCount = previousPeriodAgg._count._all;
+    const previousTotalInRange = toMoneyNumber(previousPeriodAgg._sum.finalAmount);
+
+    // ແປງໄລຍະ [start, end) ເປັນວັນທີ YYYY-MM-DD (ລາວ) — ລິ້ງໄປໜ້າບິນໃຊ້ from/to ໄດ້ເລີຍ
+    const toDateRange = (start: Date, endExclusive: Date) => ({
+      from: laoDateKey(start),
+      to: laoDateKey(addDays(endExclusive, -1)),
+    });
 
     return NextResponse.json({
       summary: {
@@ -267,10 +422,37 @@ export async function GET(request: Request) {
         orderCount,
         averageTicket: orderCount > 0 ? roundMoney(totalInRange / orderCount) : 0,
       },
+      previous: {
+        daily: roundMoney(toMoneyNumber(previousDaily._sum.finalAmount)),
+        weekly: roundMoney(toMoneyNumber(previousWeekly._sum.finalAmount)),
+        monthly: roundMoney(toMoneyNumber(previousMonthly._sum.finalAmount)),
+        yearly: roundMoney(toMoneyNumber(previousYearly._sum.finalAmount)),
+        orderCount: previousOrderCount,
+        averageTicket:
+          previousOrderCount > 0 ? roundMoney(previousTotalInRange / previousOrderCount) : 0,
+      },
+      ranges: {
+        daily: toDateRange(dayStart, addDays(dayStart, 1)),
+        weekly: toDateRange(weekStart, addDays(weekStart, 7)),
+        monthly: toDateRange(monthStart, startOfLaoMonthOffset(now, 1)),
+        yearly: toDateRange(
+          period === 'yearly' ? rangeStart : yearStart,
+          period === 'yearly' ? rangeEnd : endOfLaoYearExclusive(now),
+        ),
+      },
+      range: toDateRange(rangeStart, rangeEnd),
+      previousRange: toDateRange(previousRangeStart, previousRangeEnd),
+      historyRange: toDateRange(historyStart, historyEnd),
       paymentBreakdown,
       history,
       topProducts,
       recentOrders: formattedRecentOrders,
+      historyMeta: {
+        page: historyPage,
+        pageSize: HISTORY_PAGE_SIZE,
+        total: historyTotal,
+        totalPages: Math.max(1, Math.ceil(historyTotal / HISTORY_PAGE_SIZE)),
+      },
     });
   } catch (error) {
     const denied = tenantErrorResponse(error);

@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import { useSearchParams } from 'next/navigation';
 import {
   Ban,
   ChevronLeft,
@@ -59,7 +60,7 @@ function useDebouncedValue<T>(value: T, delay = 300): T {
   return debounced;
 }
 
-export default function AdminOrdersPage() {
+function AdminOrdersContent() {
   const { data: session } = useSession();
   const canView =
     !!session?.user &&
@@ -73,8 +74,12 @@ export default function AdminOrdersPage() {
   const debouncedQuery = useDebouncedValue(query.trim(), 300);
   const [statusFilter, setStatusFilter] = useState<OrderStatus | 'ALL'>('ALL');
   const [paymentFilter, setPaymentFilter] = useState<PaymentMethod | 'ALL'>('ALL');
-  const [fromDate, setFromDate] = useState('');
-  const [toDate, setToDate] = useState('');
+  // ອ່ານຊ່ວງວັນທີຈາກ URL (Dashboard ລິ້ງມາ) ເປັນຄ່າເລີ່ມຕົ້ນຂອງ filter
+  const searchParams = useSearchParams();
+  const initialFrom = searchParams.get('from') ?? '';
+  const initialTo = searchParams.get('to') ?? '';
+  const [fromDate, setFromDate] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(initialFrom) ? initialFrom : ''));
+  const [toDate, setToDate] = useState(() => (/^\d{4}-\d{2}-\d{2}$/.test(initialTo) ? initialTo : ''));
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [voidReason, setVoidReason] = useState('');
 
@@ -510,5 +515,13 @@ export default function AdminOrdersPage() {
         </div>
       </Modal>
     </div>
+  );
+}
+
+export default function AdminOrdersPage() {
+  return (
+    <Suspense fallback={null}>
+      <AdminOrdersContent />
+    </Suspense>
   );
 }

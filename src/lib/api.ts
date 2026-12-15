@@ -105,8 +105,29 @@ export const queryKeys = {
   users: ['users'] as const,
   roles: ['roles'] as const,
   permissions: ['permissions'] as const,
-  stats: (params: { period: string; historyPeriod: string; selectedDate?: string; selectedMonth?: string }) =>
-    ['stats', params.period, params.historyPeriod, params.selectedDate ?? '', params.selectedMonth ?? ''] as const,
+  stats: (params: {
+    period: string;
+    historyPeriod: string;
+    selectedDate?: string;
+    selectedMonth?: string;
+    selectedFrom?: string;
+    selectedTo?: string;
+    historyPage?: number;
+    selectedYear?: string;
+    historyYear?: string;
+  }) =>
+    [
+      'stats',
+      params.period,
+      params.historyPeriod,
+      params.selectedDate ?? '',
+      params.selectedMonth ?? '',
+      params.selectedFrom ?? '',
+      params.selectedTo ?? '',
+      params.historyPage ?? 1,
+      params.selectedYear ?? '',
+      params.historyYear ?? '',
+    ] as const,
   orders: (filters: OrderFilters) => ['orders', filters] as const,
   order: (id: string) => ['orders', 'detail', id] as const,
 };
