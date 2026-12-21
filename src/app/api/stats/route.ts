@@ -148,7 +148,7 @@ export async function GET(request: Request) {
       createdAt: { gte: rangeStart, lt: rangeEnd },
     };
 
-    const [periodAgg, previousPeriodAgg, paymentGroups, ordersInRange] = await Promise.all([
+    const [periodAgg, previousPeriodAgg, cancelledCount, previousCancelledCount, paymentGroups, ordersInRange] = await Promise.all([
       prisma.order.aggregate({
         _sum: { finalAmount: true },
         _count: { _all: true },
@@ -159,6 +159,20 @@ export async function GET(request: Request) {
         _count: { _all: true },
         where: {
           ...completedOnly,
+          createdAt: { gte: previousRangeStart, lt: previousRangeEnd },
+        },
+      }),
+      prisma.order.count({
+        where: {
+          tenantId,
+          status: 'CANCELLED',
+          createdAt: { gte: rangeStart, lt: rangeEnd },
+        },
+      }),
+      prisma.order.count({
+        where: {
+          tenantId,
+          status: 'CANCELLED',
           createdAt: { gte: previousRangeStart, lt: previousRangeEnd },
         },
       }),
@@ -421,6 +435,7 @@ export async function GET(request: Request) {
         yearly: roundMoney(toMoneyNumber(yearly._sum.finalAmount)),
         orderCount,
         averageTicket: orderCount > 0 ? roundMoney(totalInRange / orderCount) : 0,
+        cancelledCount,
       },
       previous: {
         daily: roundMoney(toMoneyNumber(previousDaily._sum.finalAmount)),
@@ -430,6 +445,7 @@ export async function GET(request: Request) {
         orderCount: previousOrderCount,
         averageTicket:
           previousOrderCount > 0 ? roundMoney(previousTotalInRange / previousOrderCount) : 0,
+        cancelledCount: previousCancelledCount,
       },
       ranges: {
         daily: toDateRange(dayStart, addDays(dayStart, 1)),

@@ -16,11 +16,10 @@ import {
   ReceiptText,
   RefreshCw,
   SearchX,
-  SlidersHorizontal,
-  TrendingDown,
   TrendingUp,
   Trophy,
   Wallet,
+  XCircle,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -40,8 +39,8 @@ import {
   TR,
 } from '@/components/ui';
 import { ORDER_STATUS_META, paymentMethodBadge } from '@/lib/orderDisplay';
+import { laoDateKey, laoMonthKey } from '@/lib/dates';
 import { StatsPeriodModal, currentLaoYear, type StatsPeriodKey } from './components/statsPeriodModal';
-import { HISTORY_PERIOD_LABELS, HistoryFilterModal, type HistoryPeriodKey } from './components/historyFilterModal';
 
 interface TopProduct { key: string; name: string; category: string; quantity: number; revenue: number; }
 interface RecentOrder {
@@ -65,6 +64,7 @@ interface StatsResponse {
     yearly: number;
     orderCount: number;
     averageTicket: number;
+    cancelledCount: number;
   };
   previous: {
     daily: number;
@@ -73,6 +73,7 @@ interface StatsResponse {
     yearly: number;
     orderCount: number;
     averageTicket: number;
+    cancelledCount: number;
   };
   ranges: Record<'daily' | 'weekly' | 'monthly' | 'yearly', DateRange>;
   range: DateRange;
@@ -88,8 +89,8 @@ interface StatsResponse {
 const EMPTY_RANGE: DateRange = { from: '', to: '' };
 
 const EMPTY_STATS: StatsResponse = {
-  summary: { daily: 0, weekly: 0, monthly: 0, yearly: 0, orderCount: 0, averageTicket: 0 },
-  previous: { daily: 0, weekly: 0, monthly: 0, yearly: 0, orderCount: 0, averageTicket: 0 },
+  summary: { daily: 0, weekly: 0, monthly: 0, yearly: 0, orderCount: 0, averageTicket: 0, cancelledCount: 0 },
+  previous: { daily: 0, weekly: 0, monthly: 0, yearly: 0, orderCount: 0, averageTicket: 0, cancelledCount: 0 },
   ranges: { daily: EMPTY_RANGE, weekly: EMPTY_RANGE, monthly: EMPTY_RANGE, yearly: EMPTY_RANGE },
   range: EMPTY_RANGE,
   previousRange: EMPTY_RANGE,
@@ -115,14 +116,15 @@ const summaryCards: {
   { key: 'yearly', label: 'ຍອດຂາຍປີນີ້', icon: Calendar, tileClass: 'bg-info-subtle text-info-ink', suffix: 'ກີບ' },
   { key: 'orderCount', label: 'ຈຳນວນບິນສຳເລັດ', icon: ReceiptText, tileClass: 'bg-info-subtle text-info-ink', suffix: 'ບິນ' },
   { key: 'averageTicket', label: 'ຍອດສະເລ່ຍ / ບິນ', icon: Wallet, tileClass: 'bg-warning-subtle text-warning-ink', suffix: 'ກີບ' },
+  { key: 'cancelledCount', label: 'ບິນທີ່ຍົກເລີກ', icon: XCircle, tileClass: 'bg-danger-subtle text-danger-ink', suffix: 'ບິນ' },
 ];
 
 export default function AdminDashboardPage() {
   const { data: session } = useSession();
   const [filter, setFilter] = useState('weekly');
-  const [historyFilter, setHistoryFilter] = useState<HistoryPeriodKey>('weekly');
-  const [historyYear, setHistoryYear] = useState(() => String(currentLaoYear()));
-  const [historyFilterOpen, setHistoryFilterOpen] = useState(false);
+  const [historyMode, setHistoryMode] = useState<'daily' | 'monthly'>('daily');
+  const [historyDate, setHistoryDate] = useState(() => laoDateKey(new Date()));
+  const [historyMonth, setHistoryMonth] = useState(() => laoMonthKey(new Date()));
   const [historyPage, setHistoryPage] = useState(1);
   const [statsModalOpen, setStatsModalOpen] = useState(false);
   const [statsModalPeriod, setStatsModalPeriod] = useState<StatsPeriodKey>('daily');
@@ -132,18 +134,21 @@ export default function AdminDashboardPage() {
   const gridColor = 'var(--color-line)';
   const tickColor = 'var(--color-ink-muted)';
 
+  const historyPeriod = historyMode === 'daily' ? 'custom_date' : 'custom_month';
   const statsQuery = useQuery({
     queryKey: queryKeys.stats({
       period: filter,
-      historyPeriod: historyFilter,
+      historyPeriod,
       historyPage,
       selectedYear: filter === 'yearly' ? chartYear : undefined,
-      historyYear: historyFilter === 'year' ? historyYear : undefined,
+      selectedDate: historyMode === 'daily' ? historyDate : undefined,
+      selectedMonth: historyMode === 'monthly' ? historyMonth : undefined,
     }),
     queryFn: async () => {
-      let url = `/api/stats?period=${filter}&historyPeriod=${historyFilter}&historyPage=${historyPage}`;
+      let url = `/api/stats?period=${filter}&historyPeriod=${historyPeriod}&historyPage=${historyPage}`;
       if (filter === 'yearly') url += `&selectedYear=${chartYear}`;
-      if (historyFilter === 'year') url += `&historyYear=${historyYear}`;
+      if (historyMode === 'daily') url += `&selectedDate=${historyDate}`;
+      else url += `&selectedMonth=${historyMonth}`;
       return api.get<StatsResponse>(url);
     },
     retry: false,
@@ -154,16 +159,20 @@ export default function AdminDashboardPage() {
   const chartEmpty = data.history.length === 0 || data.history.every((row) => row.sales === 0);
   const ordersHref = (range?: DateRange) =>
     range?.from ? `/admin/orders?from=${range.from}&to=${range.to}` : '/admin/orders';
-  const cardHref = (key: keyof StatsResponse['summary']) =>
-    key === 'daily' || key === 'weekly' || key === 'monthly' || key === 'yearly'
+  const cardHref = (key: keyof StatsResponse['summary']) => {
+    if (key === 'cancelledCount') {
+      return data.range.from
+        ? `/admin/orders?status=CANCELLED&from=${data.range.from}&to=${data.range.to}`
+        : '/admin/orders?status=CANCELLED';
+    }
+    return key === 'daily' || key === 'weekly' || key === 'monthly' || key === 'yearly'
       ? ordersHref(data.ranges[key])
       : ordersHref(data.range);
+  };
   const errorMessage =
     statsQuery.error instanceof Error && !statsQuery.error.message.toLowerCase().includes('fetch')
       ? statsQuery.error.message
       : 'ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server';
-  const historyFilterLabel =
-    historyFilter === 'year' ? `ປີ ${historyYear}` : HISTORY_PERIOD_LABELS[historyFilter];
 
   if (session?.user && !session.user.isSuperAdmin && !(session.user.permissions || []).includes('VIEW_SALES')) {
     return (
@@ -254,12 +263,10 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:grid-cols-6'>
+      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-4 xl:grid-cols-7'>
         {summaryCards.map((card) => {
           const Icon = card.icon;
           const currentValue = Number(data.summary[card.key]);
-          const previousValue = Number(data.previous[card.key]);
-          const changePct = previousValue > 0 ? ((currentValue - previousValue) / previousValue) * 100 : null;
           const opensStatsModal = card.key === 'daily' || card.key === 'monthly' || card.key === 'yearly';
           const cardContent = (
             <div className='flex items-start justify-between gap-3'>
@@ -272,20 +279,6 @@ export default function AdminDashboardPage() {
                     {currentValue.toLocaleString()}{' '}
                     <span className='text-body-sm font-normal text-ink-muted'>{card.suffix}</span>
                   </h2>
-                )}
-                {!loading && (
-                  <p className='mt-2 flex items-center gap-1.5 text-caption'>
-                    {changePct === null ? (
-                      <span className='font-bold text-ink-muted'>—</span>
-                    ) : (
-                      <span className={`inline-flex items-center gap-0.5 font-bold tabular-nums ${changePct >= 0 ? 'text-success-ink' : 'text-danger-ink'}`}>
-                        {changePct >= 0 ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
-                        {changePct >= 0 ? '+' : ''}
-                        {changePct.toLocaleString('lo-LA', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%
-                      </span>
-                    )}
-                    <span className='text-ink-muted'>ທຽບຊ່ວງກ່ອນ</span>
-                  </p>
                 )}
               </div>
               <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${card.tileClass}`}>
@@ -366,15 +359,65 @@ export default function AdminDashboardPage() {
                 </h3>
                 <p className='mt-0.5 text-caption text-ink-muted'>ຄົ້ນຫາບິນເກົ່າ ແລະ ກວດເບິ່ງລາຍການເມນູທີ່ເຄີຍຂາຍ</p>
               </div>
-              <Button
-                variant='secondary'
-                size='md'
-                className='w-full shrink-0 sm:w-auto'
-                onClick={() => setHistoryFilterOpen(true)}
-                leftIcon={<SlidersHorizontal size={18} />}
-              >
-                ກັ່ນຕອງ: {historyFilterLabel}
-              </Button>
+              <div className='flex flex-wrap items-center gap-2'>
+                <div className='inline-flex rounded-lg bg-surface-muted p-1'>
+                  <button
+                    type='button'
+                    onClick={() => {
+                      setHistoryMode('daily');
+                      setHistoryPage(1);
+                    }}
+                    className={`rounded-md px-3 py-1.5 text-body-sm font-semibold transition-colors ${
+                      historyMode === 'daily'
+                        ? 'bg-surface text-ink shadow-card'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    ລາຍວັນ
+                  </button>
+                  <button
+                    type='button'
+                    onClick={() => {
+                      setHistoryMode('monthly');
+                      setHistoryPage(1);
+                    }}
+                    className={`rounded-md px-3 py-1.5 text-body-sm font-semibold transition-colors ${
+                      historyMode === 'monthly'
+                        ? 'bg-surface text-ink shadow-card'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    ລາຍເດືອນ
+                  </button>
+                </div>
+                {historyMode === 'daily' ? (
+                  <input
+                    type='date'
+                    aria-label='ເລືອກວັນທີ'
+                    value={historyDate}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        setHistoryDate(e.target.value);
+                        setHistoryPage(1);
+                      }
+                    }}
+                    className='h-9 rounded-md border border-line bg-surface px-3 text-body-sm tabular-nums text-ink focus:border-brand focus:outline-none'
+                  />
+                ) : (
+                  <input
+                    type='month'
+                    aria-label='ເລືອກເດືອນ'
+                    value={historyMonth}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        setHistoryMonth(e.target.value);
+                        setHistoryPage(1);
+                      }
+                    }}
+                    className='h-9 rounded-md border border-line bg-surface px-3 text-body-sm tabular-nums text-ink focus:border-brand focus:outline-none'
+                  />
+                )}
+              </div>
             </div>
           </div>
 
@@ -556,19 +599,6 @@ export default function AdminDashboardPage() {
         open={statsModalOpen}
         initialPeriod={statsModalPeriod}
         onClose={() => setStatsModalOpen(false)}
-      />
-
-      <HistoryFilterModal
-        key={historyFilterOpen ? 'open' : 'closed'}
-        open={historyFilterOpen}
-        onClose={() => setHistoryFilterOpen(false)}
-        value={{ period: historyFilter, year: historyYear }}
-        onApply={(selection) => {
-          setHistoryFilter(selection.period);
-          setHistoryYear(selection.year);
-          setHistoryPage(1);
-          setHistoryFilterOpen(false);
-        }}
       />
     </div>
   );
