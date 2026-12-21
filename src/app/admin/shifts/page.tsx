@@ -148,7 +148,7 @@ export default function ShiftsPage() {
       : null;
 
   return (
-    <div className='space-y-6'>
+    <div className='mx-auto w-full max-w-[1600px] space-y-6 p-4 md:space-y-8 md:p-8'>
       <div>
         <h1 className='text-heading-lg font-bold text-ink'>ເປີດ-ປິດກະ (Shifts)</h1>
         <p className='mt-1 text-body-sm text-ink-muted'>

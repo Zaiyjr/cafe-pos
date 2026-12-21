@@ -149,7 +149,7 @@ export default function ExpensesPage() {
   const totalAmount = data?.totalAmount ?? 0;
 
   return (
-    <div className='space-y-6'>
+    <div className='mx-auto w-full max-w-[1600px] space-y-6 p-4 md:space-y-8 md:p-8'>
       <div className='flex flex-wrap items-center justify-between gap-3'>
         <div>
           <h1 className='text-heading-lg font-bold text-ink'>ລາຍຈ່າຍປະຈຳວັນ (Expenses)</h1>
