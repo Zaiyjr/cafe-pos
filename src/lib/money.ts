@@ -44,3 +44,8 @@ export function parsePositiveMoney(input: unknown): number | null {
   if (!Number.isFinite(rounded) || rounded <= 0 || rounded > MAX_MONEY_AMOUNT) return null;
   return rounded;
 }
+
+/** ຈັດຮູບແບບເງິນກີບ (LAK) ສຳລັບສະແດງຜົນໃນ UI */
+export function formatLAK(amount: number): string {
+  return `${roundMoney(amount).toLocaleString()} ກີບ`;
+}

@@ -234,6 +234,12 @@ export async function POST(req: Request) {
             changeAmount = roundMoney(received - totalAmount);
           }
 
+          const activeShift = await tx.shift.findFirst({
+            where: { tenantId: ctx.tenantId, status: 'OPEN' },
+            select: { id: true },
+            orderBy: { openedAt: 'desc' },
+          });
+
           const order = await tx.order.create({
             data: {
               orderNumber: generateOrderNumber(),
@@ -246,6 +252,7 @@ export async function POST(req: Request) {
               status: 'COMPLETED',
               tenantId: ctx.tenantId,
               userId: ctx.userId,
+              shiftId: activeShift?.id ?? null,
             },
           });
 

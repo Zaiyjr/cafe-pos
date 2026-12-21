@@ -34,7 +34,8 @@ async function main() {
   const permissionNames = [
     'CREATE_PRODUCT', 'EDIT_PRODUCT', 'DELETE_PRODUCT', 
     'VIEW_SALES', 'CREATE_ORDER', 'VOID_ORDER', 
-    'MANAGE_USERS', 'MANAGE_CATEGORIES'
+    'MANAGE_USERS', 'MANAGE_CATEGORIES',
+    'MANAGE_SHIFTS', 'MANAGE_EXPENSES', 'MANAGE_SETTINGS'
   ];
 
   const permissions = [];
