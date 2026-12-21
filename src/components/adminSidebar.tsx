@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LayoutDashboard, Package, ArrowLeftRight, Coffee, X, Tags, ReceiptText, Users } from 'lucide-react';
+import { LayoutDashboard, Package, ArrowLeftRight, Coffee, X, ReceiptText, Users } from 'lucide-react';
 import { LogoutButton } from '@/components/logoutButton';
 import { Badge } from '@/components/ui';
 import { useUiStore } from '@/store/useUiStore';
@@ -24,7 +24,6 @@ export function AdminSidebar() {
     { href: '/admin', label: 'Dashboard', icon: <LayoutDashboard size={20} />, visible: showAll || hasPermission('VIEW_SALES') },
     { href: '/admin/orders', label: 'ບິນ ແລະ ການຊຳລະ', icon: <ReceiptText size={20} />, visible: showAll || hasPermission('VIEW_SALES') },
     { href: '/admin/products', label: 'ຈັດການເມນູ', icon: <Package size={20} />, visible: showAll || hasPermission('CREATE_PRODUCT') || hasPermission('EDIT_PRODUCT') || hasPermission('DELETE_PRODUCT') },
-    { href: '/admin/categories', label: 'ປະເພດສິນຄ້າ', icon: <Tags size={20} />, visible: showAll || hasPermission('MANAGE_CATEGORIES') },
     { href: '/admin/users', label: 'ຈັດການຜູ້ໃຊ້', icon: <Users size={20} />, visible: showAll || hasPermission('MANAGE_USERS') },
   ].filter((item) => item.visible);
 

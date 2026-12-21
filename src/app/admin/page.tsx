@@ -4,25 +4,30 @@ import { useQuery } from '@tanstack/react-query';
 import { api, queryKeys, type OrderStatus } from '@/lib/api';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { useSession } from 'next-auth/react';
+import Link from 'next/link';
 import {
   BarChart3,
   CalendarDays,
   CalendarRange,
   Calendar,
+  ChevronLeft,
+  ChevronRight,
   History,
   ReceiptText,
+  RefreshCw,
   SearchX,
   TrendingUp,
   Trophy,
   Wallet,
+  XCircle,
   type LucideIcon,
 } from 'lucide-react';
 import {
   Badge,
+  Button,
   ButtonLink,
   Card,
   EmptyState,
-  Input,
   Select,
   Skeleton,
   Table,
@@ -34,6 +39,8 @@ import {
   TR,
 } from '@/components/ui';
 import { ORDER_STATUS_META, paymentMethodBadge } from '@/lib/orderDisplay';
+import { laoDateKey, laoMonthKey } from '@/lib/dates';
+import { StatsPeriodModal, currentLaoYear, type StatsPeriodKey } from './components/statsPeriodModal';
 
 interface TopProduct { key: string; name: string; category: string; quantity: number; revenue: number; }
 interface RecentOrder {
@@ -48,6 +55,7 @@ interface RecentOrder {
   items: { productName?: string; name?: string; quantity: number }[];
 }
 interface PaymentBreakdown { method: string; amount: number; count: number; }
+interface DateRange { from: string; to: string; }
 interface StatsResponse {
   summary: {
     daily: number;
@@ -56,15 +64,38 @@ interface StatsResponse {
     yearly: number;
     orderCount: number;
     averageTicket: number;
+    cancelledCount: number;
   };
+  previous: {
+    daily: number;
+    weekly: number;
+    monthly: number;
+    yearly: number;
+    orderCount: number;
+    averageTicket: number;
+    cancelledCount: number;
+  };
+  ranges: Record<'daily' | 'weekly' | 'monthly' | 'yearly', DateRange>;
+  range: DateRange;
+  previousRange: DateRange;
+  historyRange: DateRange;
+  historyMeta: { page: number; pageSize: number; total: number; totalPages: number };
   paymentBreakdown: PaymentBreakdown[];
   history: { date: string; sales: number }[];
   topProducts: TopProduct[];
   recentOrders: RecentOrder[];
 }
 
+const EMPTY_RANGE: DateRange = { from: '', to: '' };
+
 const EMPTY_STATS: StatsResponse = {
-  summary: { daily: 0, weekly: 0, monthly: 0, yearly: 0, orderCount: 0, averageTicket: 0 },
+  summary: { daily: 0, weekly: 0, monthly: 0, yearly: 0, orderCount: 0, averageTicket: 0, cancelledCount: 0 },
+  previous: { daily: 0, weekly: 0, monthly: 0, yearly: 0, orderCount: 0, averageTicket: 0, cancelledCount: 0 },
+  ranges: { daily: EMPTY_RANGE, weekly: EMPTY_RANGE, monthly: EMPTY_RANGE, yearly: EMPTY_RANGE },
+  range: EMPTY_RANGE,
+  previousRange: EMPTY_RANGE,
+  historyRange: EMPTY_RANGE,
+  historyMeta: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
   paymentBreakdown: [],
   history: [],
   topProducts: [],
@@ -78,45 +109,46 @@ const summaryCards: {
   icon: LucideIcon;
   tileClass: string;
   suffix: string;
-  caption?: string;
 }[] = [
   { key: 'daily', label: 'ຍອດຂາຍມື້ນີ້', icon: CalendarDays, tileClass: 'bg-brand-subtle text-brand-ink', suffix: 'ກີບ' },
   { key: 'weekly', label: 'ຍອດຂາຍອາທິດນີ້', icon: CalendarRange, tileClass: 'bg-accent-subtle text-accent-ink', suffix: 'ກີບ' },
   { key: 'monthly', label: 'ຍອດຂາຍເດືອນນີ້', icon: TrendingUp, tileClass: 'bg-success-subtle text-success-ink', suffix: 'ກີບ' },
   { key: 'yearly', label: 'ຍອດຂາຍປີນີ້', icon: Calendar, tileClass: 'bg-info-subtle text-info-ink', suffix: 'ກີບ' },
-  { key: 'orderCount', label: 'ຈຳນວນບິນສຳເລັດ', icon: ReceiptText, tileClass: 'bg-info-subtle text-info-ink', suffix: 'ບິນ', caption: 'ຕາມຊ່ວງທີ່ເລືອກ' },
-  { key: 'averageTicket', label: 'ຍອດສະເລ່ຍ / ບິນ', icon: Wallet, tileClass: 'bg-warning-subtle text-warning-ink', suffix: 'ກີບ', caption: 'ຕາມຊ່ວງທີ່ເລືອກ' },
-];
-
-const historyTabs = [
-  { key: 'daily', label: 'ວັນນີ້' },
-  { key: 'weekly', label: 'ອາທິດນີ້' },
-  { key: 'monthly', label: 'ເດືອນນີ້' },
-  { key: 'custom_date', label: 'ລະບຸວັນທີ' },
-  { key: 'custom_month', label: 'ລະບຸເດືອນ' },
+  { key: 'orderCount', label: 'ຈຳນວນບິນສຳເລັດ', icon: ReceiptText, tileClass: 'bg-info-subtle text-info-ink', suffix: 'ບິນ' },
+  { key: 'averageTicket', label: 'ຍອດສະເລ່ຍ / ບິນ', icon: Wallet, tileClass: 'bg-warning-subtle text-warning-ink', suffix: 'ກີບ' },
+  { key: 'cancelledCount', label: 'ບິນທີ່ຍົກເລີກ', icon: XCircle, tileClass: 'bg-danger-subtle text-danger-ink', suffix: 'ບິນ' },
 ];
 
 export default function AdminDashboardPage() {
   const { data: session } = useSession();
   const [filter, setFilter] = useState('weekly');
-  const [historyFilter, setHistoryFilter] = useState('daily');
-  const [customDate, setCustomDate] = useState('');
-  const [customMonth, setCustomMonth] = useState('');
+  const [historyMode, setHistoryMode] = useState<'daily' | 'monthly'>('daily');
+  const [historyDate, setHistoryDate] = useState(() => laoDateKey(new Date()));
+  const [historyMonth, setHistoryMonth] = useState(() => laoMonthKey(new Date()));
+  const [historyPage, setHistoryPage] = useState(1);
+  const [statsModalOpen, setStatsModalOpen] = useState(false);
+  const [statsModalPeriod, setStatsModalPeriod] = useState<StatsPeriodKey>('daily');
+  const [chartYear, setChartYear] = useState(() => String(currentLaoYear()));
+  const chartYearOptions = Array.from({ length: 6 }, (_, index) => currentLaoYear() - index);
   const brandColor = 'var(--color-brand)';
   const gridColor = 'var(--color-line)';
   const tickColor = 'var(--color-ink-muted)';
 
+  const historyPeriod = historyMode === 'daily' ? 'custom_date' : 'custom_month';
   const statsQuery = useQuery({
     queryKey: queryKeys.stats({
       period: filter,
-      historyPeriod: historyFilter,
-      selectedDate: historyFilter === 'custom_date' ? customDate : undefined,
-      selectedMonth: historyFilter === 'custom_month' ? customMonth : undefined,
+      historyPeriod,
+      historyPage,
+      selectedYear: filter === 'yearly' ? chartYear : undefined,
+      selectedDate: historyMode === 'daily' ? historyDate : undefined,
+      selectedMonth: historyMode === 'monthly' ? historyMonth : undefined,
     }),
     queryFn: async () => {
-      let url = `/api/stats?period=${filter}&historyPeriod=${historyFilter}`;
-      if (historyFilter === 'custom_date' && customDate) url += `&selectedDate=${customDate}`;
-      else if (historyFilter === 'custom_month' && customMonth) url += `&selectedMonth=${customMonth}`;
+      let url = `/api/stats?period=${filter}&historyPeriod=${historyPeriod}&historyPage=${historyPage}`;
+      if (filter === 'yearly') url += `&selectedYear=${chartYear}`;
+      if (historyMode === 'daily') url += `&selectedDate=${historyDate}`;
+      else url += `&selectedMonth=${historyMonth}`;
       return api.get<StatsResponse>(url);
     },
     retry: false,
@@ -124,6 +156,23 @@ export default function AdminDashboardPage() {
   const data = statsQuery.data ?? EMPTY_STATS;
   const loading = statsQuery.isLoading;
   const paymentTotal = data.paymentBreakdown.reduce((sum, row) => sum + row.amount, 0);
+  const chartEmpty = data.history.length === 0 || data.history.every((row) => row.sales === 0);
+  const ordersHref = (range?: DateRange) =>
+    range?.from ? `/admin/orders?from=${range.from}&to=${range.to}` : '/admin/orders';
+  const cardHref = (key: keyof StatsResponse['summary']) => {
+    if (key === 'cancelledCount') {
+      return data.range.from
+        ? `/admin/orders?status=CANCELLED&from=${data.range.from}&to=${data.range.to}`
+        : '/admin/orders?status=CANCELLED';
+    }
+    return key === 'daily' || key === 'weekly' || key === 'monthly' || key === 'yearly'
+      ? ordersHref(data.ranges[key])
+      : ordersHref(data.range);
+  };
+  const errorMessage =
+    statsQuery.error instanceof Error && !statsQuery.error.message.toLowerCase().includes('fetch')
+      ? statsQuery.error.message
+      : 'ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server';
 
   if (session?.user && !session.user.isSuperAdmin && !(session.user.permissions || []).includes('VIEW_SALES')) {
     return (
@@ -131,6 +180,28 @@ export default function AdminDashboardPage() {
         <Card className='mx-auto max-w-md p-8 text-center'>
           <h1 className='mb-2 text-xl font-bold text-ink'>ບໍ່ມີສິດເບິ່ງຍອດຂາຍ</h1>
           <p className='text-body-sm text-ink-muted'>ຕ້ອງການສິດ VIEW_SALES ເພື່ອເຂົ້າໜ້າ Dashboard</p>
+        </Card>
+      </div>
+    );
+  }
+
+  if (statsQuery.isError) {
+    return (
+      <div className='p-4 md:p-8'>
+        <Card className='mx-auto max-w-md p-8 text-center'>
+          <span className='mx-auto mb-4 inline-flex h-12 w-12 items-center justify-center rounded-lg bg-danger-subtle text-danger-ink'>
+            <SearchX size={24} />
+          </span>
+          <h1 className='mb-2 text-xl font-bold text-ink'>ບໍ່ສາມາດໂຫຼດຂໍ້ມູນໄດ້</h1>
+          <p className='text-body-sm text-ink-muted'>{errorMessage}</p>
+          <Button
+            variant='primary'
+            className='mt-5'
+            onClick={() => void statsQuery.refetch()}
+            leftIcon={<RefreshCw size={18} />}
+          >
+            ລອງໃໝ່
+          </Button>
         </Card>
       </div>
     );
@@ -146,6 +217,11 @@ export default function AdminDashboardPage() {
           <div>
             <h1 className='text-2xl font-bold tracking-tight text-ink md:text-3xl'>Dashboard ຍອດຂາຍ - {session?.user?.tenantName || 'Cafe POS'}</h1>
             <p className='mt-0.5 text-body-sm text-ink-muted'>ວິເຄາະສະຖິຕິການຂາຍ, ລາຍຮັບ ແລະ ປະຫວັດບິນຍ້ອນຫຼັງ</p>
+            {statsQuery.dataUpdatedAt > 0 && (
+              <p className='mt-1 text-caption tabular-nums text-ink-muted'>
+                ອັບເດດລ່າສຸດ {new Date(statsQuery.dataUpdatedAt).toLocaleTimeString('lo-LA', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+              </p>
+            )}
           </div>
         </div>
         <div className='flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center'>
@@ -156,6 +232,26 @@ export default function AdminDashboardPage() {
               <option value='yearly'>ສະຖິຕິປີນີ້</option>
             </Select>
           </div>
+          {filter === 'yearly' && (
+            <div className='w-full sm:w-36'>
+              <Select value={chartYear} onChange={(e) => setChartYear(e.target.value)} aria-label='ເລືອກປີ'>
+                {chartYearOptions.map((optionYear) => (
+                  <option key={optionYear} value={optionYear}>
+                    {optionYear}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          )}
+          <Button
+            variant='secondary'
+            size='md'
+            onClick={() => void statsQuery.refetch()}
+            disabled={statsQuery.isFetching}
+            leftIcon={<RefreshCw size={20} className={statsQuery.isFetching ? 'animate-spin' : undefined} />}
+          >
+            ໂຫຼດໃໝ່
+          </Button>
           <ButtonLink
             href='/admin/orders'
             variant='secondary'
@@ -167,24 +263,48 @@ export default function AdminDashboardPage() {
         </div>
       </div>
 
-      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-3 xl:grid-cols-6'>
+      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-6 lg:grid-cols-4 xl:grid-cols-7'>
         {summaryCards.map((card) => {
           const Icon = card.icon;
-          return (
-            <Card key={card.key} className='group transition-shadow hover:shadow-pop'>
-              <div className='flex items-start justify-between gap-3'>
-                <div>
-                  <p className='text-caption font-semibold text-ink-muted'>{card.label}</p>
+          const currentValue = Number(data.summary[card.key]);
+          const opensStatsModal = card.key === 'daily' || card.key === 'monthly' || card.key === 'yearly';
+          const cardContent = (
+            <div className='flex items-start justify-between gap-3'>
+              <div>
+                <p className='text-caption font-semibold text-ink-muted'>{card.label}</p>
+                {loading ? (
+                  <Skeleton className='mt-2 h-8 w-28' />
+                ) : (
                   <h2 className='mt-2 text-2xl font-bold tabular-nums text-ink'>
-                    {Number(data.summary[card.key]).toLocaleString()}{' '}
+                    {currentValue.toLocaleString()}{' '}
                     <span className='text-body-sm font-normal text-ink-muted'>{card.suffix}</span>
                   </h2>
-                  {card.caption && <p className='mt-1 text-caption text-ink-muted'>{card.caption}</p>}
-                </div>
-                <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${card.tileClass}`}>
-                  <Icon size={20} />
-                </span>
+                )}
               </div>
+              <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${card.tileClass}`}>
+                <Icon size={20} />
+              </span>
+            </div>
+          );
+          return (
+            <Card key={card.key} className='group transition-shadow hover:shadow-pop'>
+              {opensStatsModal ? (
+                <button
+                  type='button'
+                  className='block w-full rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+                  aria-label={`ເບິ່ງສະຖິຕິ${card.label}`}
+                  onClick={() => {
+                    setStatsModalPeriod(card.key as StatsPeriodKey);
+                    setStatsModalOpen(true);
+                  }}
+                >
+                  {cardContent}
+                </button>
+              ) : (
+                <Link href={cardHref(card.key)} className='block' aria-label={`ເບິ່ງບິນຂອງ${card.label}`}>
+                  {cardContent}
+                </Link>
+              )}
             </Card>
           );
         })}
@@ -193,11 +313,19 @@ export default function AdminDashboardPage() {
       <Card>
         <h3 className='mb-6 flex items-center gap-2 text-lg font-bold text-ink'>
           <TrendingUp size={20} className='text-brand-ink' />
-          ກາຟສະຖິຕິຍອດຂາຍ ({filter === 'weekly' ? 'ລາຍວັນ' : filter === 'monthly' ? 'ລາຍວັນໃນເດືອນ' : 'ລາຍເດືອນ'})
+          ກາຟສະຖິຕິຍອດຂາຍ ({filter === 'weekly' ? 'ລາຍວັນ' : filter === 'monthly' ? 'ລາຍວັນໃນເດືອນ' : `ລາຍເດືອນ ${chartYear}`})
         </h3>
         <div className='h-64 w-full md:h-80'>
           {loading ? (
             <Skeleton className='h-full w-full' />
+          ) : chartEmpty ? (
+            <div className='flex h-full items-center justify-center'>
+              <EmptyState
+                icon={<TrendingUp size={24} />}
+                title='ຍັງບໍ່ມີຍອດຂາຍໃນຊ່ວງນີ້'
+                description='ຍອດຂາຍຈະປາກົດທີ່ນີ້ຫຼັງມີບິນສຳເລັດແລ້ວ'
+              />
+            </div>
           ) : (
             <ResponsiveContainer width='100%' height='100%'>
               <AreaChart data={data.history} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
@@ -231,42 +359,66 @@ export default function AdminDashboardPage() {
                 </h3>
                 <p className='mt-0.5 text-caption text-ink-muted'>ຄົ້ນຫາບິນເກົ່າ ແລະ ກວດເບິ່ງລາຍການເມນູທີ່ເຄີຍຂາຍ</p>
               </div>
-              <div className='flex w-full gap-1 overflow-x-auto rounded-md bg-surface-muted p-1 sm:w-auto'>
-                {historyTabs.map((tab) => (
+              <div className='flex flex-wrap items-center gap-2'>
+                <div className='inline-flex rounded-lg bg-surface-muted p-1'>
                   <button
-                    key={tab.key}
                     type='button'
-                    onClick={() => setHistoryFilter(tab.key)}
-                    aria-pressed={historyFilter === tab.key}
-                    className={`flex-1 whitespace-nowrap rounded-sm px-3 py-2 text-caption font-bold transition sm:flex-none ${historyFilter === tab.key ? 'bg-surface text-brand-ink shadow-card' : 'text-ink-muted hover:text-ink'}`}
+                    onClick={() => {
+                      setHistoryMode('daily');
+                      setHistoryPage(1);
+                    }}
+                    className={`rounded-md px-3 py-1.5 text-body-sm font-semibold transition-colors ${
+                      historyMode === 'daily'
+                        ? 'bg-surface text-ink shadow-card'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
                   >
-                    {tab.label}
+                    ລາຍວັນ
                   </button>
-                ))}
+                  <button
+                    type='button'
+                    onClick={() => {
+                      setHistoryMode('monthly');
+                      setHistoryPage(1);
+                    }}
+                    className={`rounded-md px-3 py-1.5 text-body-sm font-semibold transition-colors ${
+                      historyMode === 'monthly'
+                        ? 'bg-surface text-ink shadow-card'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    ລາຍເດືອນ
+                  </button>
+                </div>
+                {historyMode === 'daily' ? (
+                  <input
+                    type='date'
+                    aria-label='ເລືອກວັນທີ'
+                    value={historyDate}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        setHistoryDate(e.target.value);
+                        setHistoryPage(1);
+                      }
+                    }}
+                    className='h-9 rounded-md border border-line bg-surface px-3 text-body-sm tabular-nums text-ink focus:border-brand focus:outline-none'
+                  />
+                ) : (
+                  <input
+                    type='month'
+                    aria-label='ເລືອກເດືອນ'
+                    value={historyMonth}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        setHistoryMonth(e.target.value);
+                        setHistoryPage(1);
+                      }
+                    }}
+                    className='h-9 rounded-md border border-line bg-surface px-3 text-body-sm tabular-nums text-ink focus:border-brand focus:outline-none'
+                  />
+                )}
               </div>
             </div>
-
-            {(historyFilter === 'custom_date' || historyFilter === 'custom_month') && (
-              <div className='flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface-muted p-3'>
-                <span className='text-body-sm font-semibold text-ink-secondary'>ເລືອກຊ່ວງເວລາອະດີດ:</span>
-                {historyFilter === 'custom_date' && (
-                  <div className='w-48'>
-                    <Input type='date' value={customDate} onChange={(e) => setCustomDate(e.target.value)} />
-                  </div>
-                )}
-                {historyFilter === 'custom_month' && (
-                  <div className='w-48'>
-                    <Input type='month' value={customMonth} onChange={(e) => setCustomMonth(e.target.value)} />
-                  </div>
-                )}
-                <span className='text-caption text-ink-muted'>
-                  {historyFilter === 'custom_date' && !customDate && 'ກະລຸນາເລືອກວັນທີ'}
-                  {historyFilter === 'custom_month' && !customMonth && 'ກະລຸນາເລືອກເດືອນ'}
-                  {historyFilter === 'custom_date' && customDate && `ກຳລັງສະແດງບິນຂອງວັນທີ ${new Date(customDate).toLocaleDateString('lo-LA')}`}
-                  {historyFilter === 'custom_month' && customMonth && `ກຳລັງສະແດງບິນຂອງເດືອນ ${customMonth}`}
-                </span>
-              </div>
-            )}
           </div>
 
           <div className='px-5 pb-5 pt-4'>
@@ -283,7 +435,7 @@ export default function AdminDashboardPage() {
                   </TR>
                 </THead>
                 <TBody>
-                  {data.recentOrders?.map((order) => {
+                  {data.recentOrders.map((order) => {
                     const status = ORDER_STATUS_META[order.status];
                     return (
                       <TR key={order.id}>
@@ -332,6 +484,47 @@ export default function AdminDashboardPage() {
                 </TBody>
               </Table>
             </TableWrap>
+            {data.historyMeta.total > 0 && (
+              <div className='mt-4 flex flex-wrap items-center justify-between gap-3'>
+                <div className='flex flex-wrap items-center gap-2'>
+                  {data.historyMeta.totalPages > 1 && (
+                    <>
+                      <Button
+                        size='sm'
+                        variant='secondary'
+                        disabled={data.historyMeta.page <= 1}
+                        onClick={() => setHistoryPage((page) => Math.max(1, page - 1))}
+                        leftIcon={<ChevronLeft size={16} />}
+                      >
+                        ກ່ອນໜ້າ
+                      </Button>
+                      <span className='text-caption tabular-nums text-ink-muted'>
+                        ໜ້າ {data.historyMeta.page}/{data.historyMeta.totalPages}
+                      </span>
+                      <Button
+                        size='sm'
+                        variant='secondary'
+                        disabled={data.historyMeta.page >= data.historyMeta.totalPages}
+                        onClick={() => setHistoryPage((page) => page + 1)}
+                      >
+                        ຖັດໄປ <ChevronRight size={16} />
+                      </Button>
+                    </>
+                  )}
+                  <span className='text-caption tabular-nums text-ink-muted'>
+                    ທັງໝົດ {data.historyMeta.total.toLocaleString()} ບິນ
+                  </span>
+                </div>
+                <ButtonLink
+                  href={ordersHref(data.historyRange)}
+                  variant='secondary'
+                  size='sm'
+                  leftIcon={<ReceiptText size={16} />}
+                >
+                  ເບິ່ງບິນທັງໝົດ
+                </ButtonLink>
+              </div>
+            )}
           </div>
         </Card>
 
@@ -400,6 +593,13 @@ export default function AdminDashboardPage() {
           </Card>
         </div>
       </div>
+
+      <StatsPeriodModal
+        key={`${statsModalPeriod}-${statsModalOpen ? 'open' : 'closed'}`}
+        open={statsModalOpen}
+        initialPeriod={statsModalPeriod}
+        onClose={() => setStatsModalOpen(false)}
+      />
     </div>
   );
 }

@@ -302,6 +302,31 @@ export default function AdminProductsPage() {
         </div>
 
         <Modal
+          open={categoryModal.isOpen}
+          onClose={() => categoryModal.setIsOpen(false)}
+          title="ເພີ່ມປະເພດສິນຄ້າໃໝ່"
+          size="sm"
+        >
+          <form onSubmit={categoryModal.handleCreate} className="space-y-4">
+            <Input
+              label="ຊື່ປະເພດສິນຄ້າ"
+              placeholder="ເຊັ່ນ: ກາເຟຮ້ອນ, ເບເກີຣີ"
+              value={categoryModal.name}
+              onChange={(e) => categoryModal.setName(e.target.value)}
+              autoFocus
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => categoryModal.setIsOpen(false)}>
+                ຍົກເລີກ
+              </Button>
+              <Button type="submit" variant="primary">
+                ບັນທຶກ
+              </Button>
+            </div>
+          </form>
+        </Modal>
+
+        <Modal
           open={pendingDeleteId !== null}
           onClose={cancelDeleteProduct}
           title="ຢືນຢັນການລຶບສິນຄ້າ"
