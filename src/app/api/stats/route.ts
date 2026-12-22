@@ -417,7 +417,24 @@ export async function GET(request: Request) {
     });
 
     const orderCount = periodAgg._count._all;
+    const [periodExpenseAgg, dailyExpenseAgg] = await Promise.all([
+      prisma.expense.aggregate({
+        _sum: { amount: true },
+        where: { tenantId, expenseDate: { gte: rangeStart, lt: rangeEnd } },
+      }),
+      prisma.expense.aggregate({
+        _sum: { amount: true },
+        where: { tenantId, expenseDate: { gte: dayStart, lt: addDays(dayStart, 1) } },
+      }),
+    ]);
+
     const totalInRange = toMoneyNumber(periodAgg._sum.finalAmount);
+    const periodExpenses = roundMoney(toMoneyNumber(periodExpenseAgg._sum.amount));
+    const periodNetProfit = roundMoney(totalInRange - periodExpenses);
+    const dailyRevenue = roundMoney(toMoneyNumber(daily._sum.finalAmount));
+    const dailyExpenses = roundMoney(toMoneyNumber(dailyExpenseAgg._sum.amount));
+    const dailyNetProfit = roundMoney(dailyRevenue - dailyExpenses);
+
     const previousOrderCount = previousPeriodAgg._count._all;
     const previousTotalInRange = toMoneyNumber(previousPeriodAgg._sum.finalAmount);
 
@@ -429,13 +446,17 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       summary: {
-        daily: roundMoney(toMoneyNumber(daily._sum.finalAmount)),
+        daily: dailyRevenue,
         weekly: roundMoney(toMoneyNumber(weekly._sum.finalAmount)),
         monthly: roundMoney(toMoneyNumber(monthly._sum.finalAmount)),
         yearly: roundMoney(toMoneyNumber(yearly._sum.finalAmount)),
         orderCount,
         averageTicket: orderCount > 0 ? roundMoney(totalInRange / orderCount) : 0,
         cancelledCount,
+        periodExpenses,
+        periodNetProfit,
+        dailyExpenses,
+        dailyNetProfit,
       },
       previous: {
         daily: roundMoney(toMoneyNumber(previousDaily._sum.finalAmount)),

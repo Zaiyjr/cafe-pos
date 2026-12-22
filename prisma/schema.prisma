@@ -16,19 +16,24 @@ datasource db {
 // 🏢 1. TABLE TENANT: ເກັບຂໍ້ມູນຮ້ານຄ້າ (SaaS)
 // ==========================================
 model Tenant {
-  id          String    @id @default(cuid()) // 🔒 ໃຊ້ cuid ເພື່ອຄວາມປອດໄພ
-  name        String    
-  slug        String    @unique 
-  plan        Plan      @default(FREE) 
-  isActive    Boolean   @default(true) 
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id            String    @id @default(cuid()) // 🔒 ໃຊ້ cuid ເພື່ອຄວາມປອດໄພ
+  name          String    
+  slug          String    @unique 
+  plan          Plan      @default(FREE) 
+  isActive      Boolean   @default(true) 
+  phone         String?
+  address       String?
+  receiptFooter String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   users       User[]
   categories  Category[]
   products    Product[]
   orders      Order[]
   roles       Role[]
+  shifts      Shift[]
+  expenses    Expense[]
 }
 
 enum Plan {
@@ -61,8 +66,11 @@ model User {
   tenant    Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   // 🧾 ບິນທີ່ເປັນພະນັກງານຂາຍ (cashier) ແລະ ບິນທີ່ພະນັກງານນີ້ຍົກເລີກ
-  orders        Order[] @relation("OrderCashier")
-  voidedOrders  Order[] @relation("OrderVoidedBy")
+  orders        Order[]   @relation("OrderCashier")
+  voidedOrders  Order[]   @relation("OrderVoidedBy")
+  openedShifts  Shift[]   @relation("ShiftOpenedBy")
+  closedShifts  Shift[]   @relation("ShiftClosedBy")
+  expenses      Expense[] @relation("ExpenseCreatedBy")
   
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -218,6 +226,10 @@ model Order {
   userId        String?
   user          User?       @relation("OrderCashier", fields: [userId], references: [id], onDelete: SetNull)
 
+  // 🕐 ກະທີ່ຂາຍ (nullable — ບໍ່ບັງຄັບເປີດກະ)
+  shiftId       String?
+  shift         Shift?      @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+
   // 🚫 ການຍົກເລີກແບບ soft-void: ເກັບເຫດຜົນ ເວລາ ແລະ ຜູ້ກະທຳ
   voidedAt      DateTime?
   voidedById    String?
@@ -237,6 +249,7 @@ model Order {
   @@index([tenantId, createdAt(sort: Desc)])
   @@index([tenantId, status, createdAt])
   @@index([userId])
+  @@index([shiftId])
 }
 
 // ==========================================
@@ -266,4 +279,62 @@ enum OrderStatus {
   PENDING
   COMPLETED
   CANCELLED
+}
+
+// ==========================================
+// 🕐 10. TABLE SHIFT: ເປີດ-ປິດກະ ແລະ ກະທົບຍອດເງິນສົດ (Optional)
+// ==========================================
+model Shift {
+  id           String      @id @default(cuid())
+  status       ShiftStatus @default(OPEN)
+  openingCash  Decimal     @db.Decimal(12, 2)
+  expectedCash Decimal?    @db.Decimal(12, 2)
+  actualCash   Decimal?    @db.Decimal(12, 2)
+  difference   Decimal?    @db.Decimal(12, 2)
+  note         String?
+  openedAt     DateTime    @default(now())
+  closedAt     DateTime?
+
+  openedById   String?
+  openedBy     User?       @relation("ShiftOpenedBy", fields: [openedById], references: [id], onDelete: SetNull)
+  closedById   String?
+  closedBy     User?       @relation("ShiftClosedBy", fields: [closedById], references: [id], onDelete: SetNull)
+
+  tenantId     String
+  tenant       Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  orders       Order[]
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, openedAt(sort: Desc)])
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+// ==========================================
+// 💸 11. TABLE EXPENSE: ບັນທຶກລາຍຈ່າຍປະຈຳວັນ
+// ==========================================
+model Expense {
+  id          String   @id @default(cuid())
+  title       String
+  category    String   @default("OTHER")
+  amount      Decimal  @db.Decimal(12, 2)
+  expenseDate DateTime @default(now())
+  note        String?
+
+  createdById String?
+  createdBy   User?    @relation("ExpenseCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  tenantId    String
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([tenantId])
+  @@index([tenantId, expenseDate(sort: Desc)])
 }

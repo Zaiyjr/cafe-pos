@@ -65,6 +65,10 @@ interface StatsResponse {
     orderCount: number;
     averageTicket: number;
     cancelledCount: number;
+    periodExpenses?: number;
+    periodNetProfit?: number;
+    dailyExpenses?: number;
+    dailyNetProfit?: number;
   };
   previous: {
     daily: number;
@@ -89,7 +93,19 @@ interface StatsResponse {
 const EMPTY_RANGE: DateRange = { from: '', to: '' };
 
 const EMPTY_STATS: StatsResponse = {
-  summary: { daily: 0, weekly: 0, monthly: 0, yearly: 0, orderCount: 0, averageTicket: 0, cancelledCount: 0 },
+  summary: {
+    daily: 0,
+    weekly: 0,
+    monthly: 0,
+    yearly: 0,
+    orderCount: 0,
+    averageTicket: 0,
+    cancelledCount: 0,
+    periodExpenses: 0,
+    periodNetProfit: 0,
+    dailyExpenses: 0,
+    dailyNetProfit: 0,
+  },
   previous: { daily: 0, weekly: 0, monthly: 0, yearly: 0, orderCount: 0, averageTicket: 0, cancelledCount: 0 },
   ranges: { daily: EMPTY_RANGE, weekly: EMPTY_RANGE, monthly: EMPTY_RANGE, yearly: EMPTY_RANGE },
   range: EMPTY_RANGE,
@@ -308,6 +324,39 @@ export default function AdminDashboardPage() {
             </Card>
           );
         })}
+      </div>
+
+      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
+        <Link href='/admin/expenses' className='block'>
+          <Card className='transition hover:border-line-strong'>
+            <div className='flex items-center justify-between'>
+              <div>
+                <p className='text-caption font-medium text-ink-muted'>ລາຍຈ່າຍມື້ນີ້</p>
+                <p className='mt-1 text-2xl font-bold tabular-nums text-danger-ink'>
+                  {(data.summary.dailyExpenses ?? 0).toLocaleString()} <span className='text-body-sm font-medium'>ກີບ</span>
+                </p>
+              </div>
+              <Badge tone='danger'>ລາຍຈ່າຍ</Badge>
+            </div>
+          </Card>
+        </Link>
+        <Link href='/admin/expenses' className='block'>
+          <Card className='transition hover:border-line-strong'>
+            <div className='flex items-center justify-between'>
+              <div>
+                <p className='text-caption font-medium text-ink-muted'>ກຳໄລສຸດທິມື້ນີ້ (ຍອດຂາຍ - ລາຍຈ່າຍ)</p>
+                <p
+                  className={`mt-1 text-2xl font-bold tabular-nums ${
+                    (data.summary.dailyNetProfit ?? 0) >= 0 ? 'text-success-ink' : 'text-danger-ink'
+                  }`}
+                >
+                  {(data.summary.dailyNetProfit ?? 0).toLocaleString()} <span className='text-body-sm font-medium'>ກີບ</span>
+                </p>
+              </div>
+              <Badge tone={(data.summary.dailyNetProfit ?? 0) >= 0 ? 'success' : 'danger'}>ກຳໄລສຸດທິ</Badge>
+            </div>
+          </Card>
+        </Link>
       </div>
 
       <Card>
