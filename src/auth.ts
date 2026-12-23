@@ -6,21 +6,22 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { authConfig } from '@/auth.config';
 
-// เปิด Google เฉพาะเมื่อตั้งค่า client ไว้จริง เพื่อไม่ให้ deployment เดิมพัง
-const googleProvider =
-  process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
-    ? [
-        Google({
-          clientId: process.env.GOOGLE_CLIENT_ID,
-          clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-          // Google ยืนยัน email ให้แล้ว จึง link เข้าบัญชีเดิม (tenant เดิม) ได้เมื่ออีเมลตรงกัน
-          allowDangerousEmailAccountLinking: true,
-        }),
-      ]
-    : [];
+export const { handlers, auth, signIn, signOut } = NextAuth(() => {
+  const googleProvider =
+    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET
+      ? [
+          Google({
+            clientId: process.env.GOOGLE_CLIENT_ID,
+            clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+            // Google ยืนยัน email ให้แล้ว จึง link เข้าบัญชีเดิม (tenant เดิม) ได้เมื่ออีเมลตรงกัน
+            allowDangerousEmailAccountLinking: true,
+          }),
+        ]
+      : [];
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+  return {
   ...authConfig,
+  secret: process.env.AUTH_SECRET,
   adapter: PrismaAdapter(prisma),
   session: { strategy: 'jwt' },
   providers: [
@@ -157,4 +158,5 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
   },
+  };
 });
