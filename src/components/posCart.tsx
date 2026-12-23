@@ -1,63 +1,100 @@
-import { Trash } from "lucide-react";
+import { ShoppingCart, Trash2 } from 'lucide-react';
+import type { CartItem } from '@/store/useCartStore';
+import { Badge, Button, EmptyState } from '@/components/ui';
 
-export function PosCart({ cart, updateQuantity, getTotalPrice, onCheckout }: any) {
+export interface PosCartProps {
+  cart: CartItem[];
+  updateQuantity: (productId: string, quantity: number) => void;
+  getTotalPrice: () => number;
+  onCheckout?: () => void;
+}
+
+export function PosCart({ cart, updateQuantity, getTotalPrice, onCheckout }: PosCartProps) {
   return (
-    <div className="w-full md:w-1/3 lg:w-1/4 bg-white border-t md:border-t-0 md:border-l border-slate-200 flex flex-col h-fit md:h-full shadow-2xl sticky bottom-0 z-20">
-      <div className="p-5 border-b border-gray-100">
-        <h2 className="text-lg font-bold text-gray-800">🛒 ກະຕ່າສິນຄ້າ ({cart.length})</h2>
+    <div className='sticky bottom-0 z-20 flex h-fit w-full flex-col border-t border-line bg-surface shadow-pop md:sticky md:top-0 md:h-full md:border-l md:border-t-0 lg:w-1/4'>
+      <div className='flex items-center gap-3 border-b border-line p-5'>
+        <span className='inline-flex h-10 w-10 items-center justify-center rounded-lg bg-brand-subtle text-brand-ink'>
+          <ShoppingCart size={20} />
+        </span>
+        <h2 className='text-xl font-bold text-ink'>ກະຕ່າສິນຄ້າ</h2>
+        <Badge tone='brand'>{cart.length} ລາຍການ</Badge>
       </div>
 
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className='flex-1 space-y-3 overflow-y-auto p-4'>
         {cart.length === 0 ? (
-          <p className="text-center text-gray-400 mt-10">ຕະກ້າວ່າງເປົ່າ</p>
+          <EmptyState
+            icon={<ShoppingCart size={26} />}
+            title='ຕະກ້າວ່າງເປົ່າ'
+            description='ແຕະທີ່ເມນູເພື່ອເພີ່ມສິນຄ້າລົງຕະກ້າ'
+            className='py-8'
+          />
         ) : (
-          cart.map((item: any) => (
-            <div key={item.id} className="flex gap-3 items-center bg-gray-50 p-3 rounded-2xl border border-gray-100">
-              {/* 📷 ຮູບພາບສິນຄ້າໃນຕະກ້າ */}
-              <div className="w-14 h-14 rounded-xl overflow-hidden bg-white border shadow-sm">
-                <img 
-                  src={item.image || 'https://placehold.co/150?text=No+Img'} 
-                  alt={item.name} 
-                  className="w-full h-full object-cover"
+          cart.map((item) => (
+            <div key={item.id} className='flex items-center gap-3 rounded-lg border border-line bg-surface-muted p-3'>
+              <div className='h-14 w-14 shrink-0 overflow-hidden rounded-md border border-line bg-surface'>
+                {/* eslint-disable-next-line @next/next/no-img-element -- ຮູບສິນຄ້າເປັນ URL ພາຍນອກ ບໍ່ໄດ້ຕັ້ງ remotePatterns */}
+                <img
+                  src={item.image || 'https://placehold.co/150?text=No+Img'}
+                  alt={item.name}
+                  className='h-full w-full object-cover'
                 />
               </div>
 
-              <div className="flex-1">
-                {/* 📝 ຊື່ ແລະ ປະເພດ */}
-                <div className="font-bold text-gray-800 text-sm">{item.name}</div>
-                <div className="text-[10px] text-blue-600 font-bold bg-blue-50 px-2 py-0.5 rounded-full inline-block mt-0.5">
-                  {item.category?.name || 'ທົ່ວໄປ'}
+              <div className='min-w-0 flex-1'>
+                <div className='truncate text-body-sm font-semibold text-ink'>{item.name}</div>
+                <Badge tone='brand' className='mt-1'>{item.category?.name || 'ທົ່ວໄປ'}</Badge>
+                <div className='mt-1 text-body-sm font-bold tabular-nums text-brand-ink'>
+                  {(item.price * item.quantity).toLocaleString()} ກີບ
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button onClick={() => updateQuantity(item.id, item.quantity - 1)} className="w-7 h-7 bg-white rounded-lg border flex items-center justify-center hover:bg-gray-100">-</button>
-                <span className="font-bold w-6 text-center">{item.quantity}</span>
-                <button onClick={() => updateQuantity(item.id, item.quantity + 1)} className="w-7 h-7 bg-white rounded-lg border flex items-center justify-center hover:bg-gray-100">+</button>
+              <div className='flex items-center gap-2'>
+                <button
+                  type='button'
+                  onClick={() => updateQuantity(item.id, item.quantity - 1)}
+                  aria-label='ลดจำนวน'
+                  className='inline-flex h-10 w-10 items-center justify-center rounded-md border border-line-strong bg-surface text-lg font-bold text-ink transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+                >
+                  -
+                </button>
+                <span className='w-7 text-center text-body font-bold tabular-nums text-ink'>{item.quantity}</span>
+                <button
+                  type='button'
+                  onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                  aria-label='เพิ่มจำนวน'
+                  className='inline-flex h-10 w-10 items-center justify-center rounded-md border border-line-strong bg-surface text-lg font-bold text-ink transition hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+                >
+                  +
+                </button>
               </div>
 
-              {/* trash icon ສໍາລັບລົບລາຍການ */}
-              <button onClick={() => updateQuantity(item.id, 0)} className="ml-2 text-red-500 hover:text-red-700 transition">
-                <Trash size={20} />
+              <button
+                type='button'
+                onClick={() => updateQuantity(item.id, 0)}
+                aria-label='ลบรายการนี้'
+                className='inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-danger-ink transition hover:bg-danger-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus'
+              >
+                <Trash2 size={19} />
               </button>
             </div>
           ))
         )}
       </div>
 
-      {/* Footer ສ່ວນສະຫຼຸບລາຄາ */}
-      <div className="p-6 bg-gray-50 border-t border-gray-200 space-y-4">
-        <div className="flex justify-between text-lg font-bold text-gray-800">
-          <span>ລວມທັງໝົດ:</span>
-          <span>{getTotalPrice().toLocaleString()} ກີບ</span>
+      <div className='space-y-4 border-t border-line bg-surface-muted p-5'>
+        <div className='flex items-end justify-between'>
+          <span className='text-body-sm font-semibold text-ink-secondary'>ລວມທັງໝົດ:</span>
+          <span className='text-2xl font-bold tabular-nums text-brand-ink'>{getTotalPrice().toLocaleString()} ກີບ</span>
         </div>
-        <button 
-          onClick={onCheckout}
-          disabled={cart.length === 0}
-          className="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-2xl transition shadow-lg shadow-blue-200 disabled:opacity-50"
-        >
-          ຊຳລະເງິນ ({cart.length} ລາຍການ)
-        </button>
+        {onCheckout ? (
+          <Button variant='primary' size='pos' className='w-full' disabled={cart.length === 0} onClick={onCheckout}>
+            ຊຳລະເງິນ ({cart.length} ລາຍການ)
+          </Button>
+        ) : (
+          <p className='rounded-md bg-danger-subtle px-4 py-3 text-center text-body-sm font-semibold text-danger-ink'>
+            ບໍ່ມີສິດສ້າງອໍເດີ້
+          </p>
+        )}
       </div>
     </div>
   );

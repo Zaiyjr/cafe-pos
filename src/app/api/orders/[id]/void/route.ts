@@ -1,0 +1,74 @@
+import { NextResponse } from 'next/server';
+import { prisma } from '@/lib/prisma';
+import { requirePermission, PERMISSIONS, tenantErrorResponse } from '@/lib/tenant';
+import { orderDetailSelect, serializeOrderDetail } from '@/lib/orders';
+
+const MAX_REASON_LENGTH = 300;
+
+/** POST /api/orders/[id]/void — ຍົກເລີກແບບ soft-void ສະເພາະບິນ COMPLETED */
+export async function POST(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> | { id: string } },
+) {
+  try {
+    const ctx = await requirePermission(PERMISSIONS.VOID_ORDER);
+    const resolvedParams = 'then' in params ? await params : params;
+    const id = resolvedParams.id;
+    if (!id) {
+      return NextResponse.json({ error: 'ບໍ່ພົບ ID ຂອງບິນ' }, { status: 400 });
+    }
+
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'ຂໍ້ມູນທີ່ສົ່ງມາບໍ່ຖືກຕ້ອງ' }, { status: 400 });
+    }
+
+    const reason = typeof (body as { reason?: unknown })?.reason === 'string'
+      ? (body as { reason: string }).reason.trim()
+      : '';
+    if (reason.length < 3) {
+      return NextResponse.json({ error: 'ກະລຸນາລະບຸເຫດຜົນການຍົກເລີກຢ່າງໜ້ອຍ 3 ຕົວອັກສອນ' }, { status: 400 });
+    }
+    if (reason.length > MAX_REASON_LENGTH) {
+      return NextResponse.json({ error: `ເຫດຜົນຍາວເກີນ ${MAX_REASON_LENGTH} ຕົວອັກສອນ` }, { status: 400 });
+    }
+
+    const result = await prisma.order.updateMany({
+      where: { id, tenantId: ctx.tenantId, status: 'COMPLETED' },
+      data: {
+        status: 'CANCELLED',
+        voidedAt: new Date(),
+        voidedById: ctx.userId,
+        voidReason: reason,
+      },
+    });
+
+    if (result.count === 0) {
+      const existing = await prisma.order.findFirst({
+        where: { id, tenantId: ctx.tenantId },
+        select: { status: true },
+      });
+      if (!existing) {
+        return NextResponse.json({ error: 'ບໍ່ພົບບິນທີ່ຕ້ອງການ' }, { status: 404 });
+      }
+      return NextResponse.json(
+        { error: 'ບິນນີ້ຖືກຍົກເລີກແລ້ວ ຫຼື ບໍ່ສາມາດຍົກເລີກໄດ້' },
+        { status: 409 },
+      );
+    }
+
+    const order = await prisma.order.findFirst({
+      where: { id, tenantId: ctx.tenantId },
+      select: orderDetailSelect,
+    });
+
+    return NextResponse.json({ success: true, order: order ? serializeOrderDetail(order) : null });
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
+    console.error('VOID_ORDER_ERROR:', error);
+    return NextResponse.json({ error: 'ບໍ່ສາມາດຍົກເລີກບິນໄດ້' }, { status: 500 });
+  }
+}

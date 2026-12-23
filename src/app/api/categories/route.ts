@@ -1,14 +1,21 @@
 import { NextResponse } from 'next/server';
-import { prisma} from '@/lib/prisma' // ຫຼື ຕາມບ່ອນທີ່ເຈົ້າເກັບ prisma client ໄວ້ ເຊັ່ນ @/prisma/db
+import { prisma } from '@/lib/prisma';
+import { requireTenantId, requirePermission, PERMISSIONS, tenantErrorResponse } from '@/lib/tenant';
+import { getErrorMessage } from '@/lib/errors';
 
-// GET: ດຶງປະເພດສິນຄ້າທັງໝົດ
+// GET: ດຶງປະເພດສິນຄ້າທັງໝົດ ຂອງ tenant
 export async function GET() {
   try {
+    const { tenantId } = await requireTenantId();
+
     const categories = await prisma.category.findMany({
+      where: { tenantId },
       orderBy: { name: 'asc' },
     });
     return NextResponse.json(categories, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
     console.error('❌ GET_CATEGORIES_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດດຶງຂໍ້ມູນປະເພດສິນຄ້າໄດ້' }, { status: 500 });
   }
@@ -17,6 +24,9 @@ export async function GET() {
 // POST: ສ້າງປະເພດສິນຄ້າໃໝ່
 export async function POST(req: Request) {
   try {
+    // ໝວດສິນຄ້າໃຊ້ MANAGE_CATEGORIES ໂດຍສະເພາະ (ແຍກຈາກສິດສ້າງສິນຄ້າ)
+    const { tenantId } = await requirePermission(PERMISSIONS.MANAGE_CATEGORIES);
+    
     const body = await req.json();
     const { name } = body;
 
@@ -26,15 +36,18 @@ export async function POST(req: Request) {
 
     const newCategory = await prisma.category.create({
       data: { 
-        name: name.trim() 
+        name: name.trim(),
+        tenantId
       },
     });
     
     return NextResponse.json(newCategory, { status: 201 });
-  } catch (error: any) {
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
     console.error('❌ POST_CATEGORY_ERROR:', error);
     return NextResponse.json(
-      { error: error.message || 'ເກີດຂໍ້ຜິດພາດໃນການບັນທຶກ' }, 
+      { error: getErrorMessage(error) || 'ເກີດຂໍ້ຜິດພາດໃນການບັນທຶກ' },
       { status: 500 }
     );
   }

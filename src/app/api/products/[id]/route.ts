@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { requirePermission, PERMISSIONS, categoryBelongsToTenant, tenantErrorResponse } from '@/lib/tenant';
+import { getErrorMessage } from '@/lib/errors';
+import { serializeProduct } from '@/lib/products';
+import { parsePositiveMoney } from '@/lib/money';
 
 // 1. PUT: ແກ້ໄຂຂໍ້ມູນສິນຄ້າ
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> | { id: string } }) {
   try {
-    // 🚀 ແກ້ໄຂການດຶງ params ໃຫ້ປອດໄພ ຮອງຮັບ Next.js ທຸກເວີຊັນ
+    const { tenantId } = await requirePermission(PERMISSIONS.EDIT_PRODUCT);
+
     const resolvedParams = 'then' in params ? await params : params;
     const id = resolvedParams.id;
 
@@ -14,12 +19,19 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 
     const body = await req.json();
     const { name, price, categoryId, description, image } = body;
+    const parsedPrice = parsePositiveMoney(price);
+    if (parsedPrice === null) {
+      return NextResponse.json({ error: 'ລາຄາສິນຄ້າບໍ່ຖືກຕ້ອງ' }, { status: 400 });
+    }
 
-    // ກວດສອບຄວາມຖືກຕ້ອງຂອງລາຄາ (ປ້ອງກັນການສົ່ງຄ່າທີ່ບໍ່ແມ່ນຕົວເລກ)
-    const parsedPrice = typeof price === 'number' ? price : parseFloat(price);
+    // ຖ້າມີການປ່ຽນ category ຕ້ອງຢັ້ງຢືນວ່າເປັນໝວດຂອງຮ້ານນີ້ເທົ່ານັ້ນ
+    // (ສະເພາະແຖວສິນຄ້າຢ່າງດຽວບໍ່ພຽງພໍ ດຽວຈະແນບໄປຫາ category ຮ້ານອື່ນໄດ້)
+    if (categoryId !== undefined && !(await categoryBelongsToTenant(tenantId, categoryId))) {
+      return NextResponse.json({ error: 'ໝວດສິນຄ້າບໍ່ຖືກຕ້ອງ' }, { status: 400 });
+    }
 
     const updatedProduct = await prisma.product.update({
-      where: { id },
+      where: { id, tenantId }, // ບັງຄັບ tenantId ເພື່ອປ້ອງກັນການແກ້ໄຂຂອງຮ້ານອື່ນ
       data: {
         name,
         price: parsedPrice,
@@ -29,8 +41,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       },
     });
 
-    return NextResponse.json(updatedProduct, { status: 200 });
-  } catch (error: any) {
+    return NextResponse.json(serializeProduct(updatedProduct), { status: 200 });
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
     console.error('❌ UPDATE_PRODUCT_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດແກ້ໄຂຂໍ້ມູນສິນຄ້າໄດ້' }, { status: 500 });
   }
@@ -39,7 +53,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
 // 2. DELETE: ລົບສິນຄ້າ
 export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> | { id: string } }) {
   try {
-    // 🚀 ແກ້ໄຂການດຶງ params ໃຫ້ປອດໄພ ຮອງຮັບ Next.js ທຸກເວີຊັນ
+    const { tenantId } = await requirePermission(PERMISSIONS.DELETE_PRODUCT);
+
     const resolvedParams = 'then' in params ? await params : params;
     const id = resolvedParams.id;
 
@@ -47,12 +62,31 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       return NextResponse.json({ error: 'ບໍ່ພົບ ID ຂອງສິນຄ້າ' }, { status: 400 });
     }
 
-    await prisma.product.delete({
-      where: { id },
+    await prisma.$transaction(async (tx) => {
+      const product = await tx.product.findFirst({
+        where: { id, tenantId }, // ບັງຄັບ tenantId ເພື່ອປ້ອງກັນການລົບຂອງຮ້ານອື່ນ
+        select: { name: true },
+      });
+      if (!product) {
+        throw new Error('PRODUCT_NOT_FOUND');
+      }
+
+      // ບິນທີ່ສ້າງລະຫວ່າງ rollout ອາດມີ snapshot ຫວ່າງ — ເຕີມຊື່ກ່ອນລຶບ
+      await tx.orderItem.updateMany({
+        where: { productId: id, productName: '' },
+        data: { productName: product.name },
+      });
+
+      await tx.product.delete({ where: { id } });
     });
 
     return NextResponse.json({ message: 'ລົບສິນຄ້າສຳເລັດ' }, { status: 200 });
-  } catch (error: any) {
+  } catch (error) {
+    const denied = tenantErrorResponse(error);
+    if (denied) return denied;
+    if (getErrorMessage(error) === 'PRODUCT_NOT_FOUND') {
+      return NextResponse.json({ error: 'ບໍ່ພົບສິນຄ້າ' }, { status: 404 });
+    }
     console.error('❌ DELETE_PRODUCT_ERROR:', error);
     return NextResponse.json({ error: 'ບໍ່ສາມາດລົບສິນຄ້າໄດ້' }, { status: 500 });
   }

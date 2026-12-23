@@ -1,19 +1,157 @@
 @import "tailwindcss";
 
-:root {
-  --background: #f9fafb;
-  --foreground: #111827;
+/* ============================================================
+   Cafe POS Design Tokens — Warm Coffee (PR4)
+   แหล่งความจริงเดียวของสี/ตัวอักษร/ระยะ ใน docs/design.md
+   โครงสร้าง 3 ชั้น: Primitive (@theme) → Semantic (@theme inline)
+   → Component (เพิ่มใน PR ui-primitives)
+   ห้ามใช้ hex ตรงใน components — ใช้ semantic utilities เท่านั้น
+   ============================================================ */
+
+/* ---------- Primitive: colors (ค่าดิบ ตั้งชื่อตามเฉด ไม่ใช้ตรงในหน้าเว็บ) ---------- */
+@theme {
+  /* Coffee — น้ำตาลกาแฟ (แบรนด์หลัก) */
+  --color-coffee-50: #fbf7f0;
+  --color-coffee-100: #f3ead9;
+  --color-coffee-200: #e7d7bc;
+  --color-coffee-300: #d8be93;
+  --color-coffee-400: #bc9255;
+  --color-coffee-500: #a9743f;
+  --color-coffee-600: #8a5a2b;
+  --color-coffee-700: #6f4520;
+  --color-coffee-800: #57351a;
+  --color-coffee-900: #3b2312;
+  --color-coffee-950: #2a180b;
+
+  /* Caramel — แอคเซนต์คาราเมล (เน้นสินค้า/ป้าย/กราฟ ไม่ใช่สีหลักปุ่ม) */
+  --color-caramel-100: #fbf0d3;
+  --color-caramel-300: #e8b34b;
+  --color-caramel-400: #dfa32e;
+  --color-caramel-500: #c98a1b;
+  --color-caramel-600: #b7791f;
+  --color-caramel-700: #8a5a0b;
+
+  /* Neutral — เทาอุ่น (แทน slate/gray เดิม) */
+  --color-neutral-50: #faf8f4;
+  --color-neutral-100: #f3efe8;
+  --color-neutral-200: #e7dfd3;
+  --color-neutral-300: #d9cfbf;
+  --color-neutral-500: #7d6f5c;
+  --color-neutral-600: #6b5d4a;
+  --color-neutral-700: #524639;
+  --color-neutral-800: #3e342a;
+  --color-neutral-900: #2b211a;
+
+  /* Tan — เส้นขอบเข้มสำหรับ input/ขอบที่ต้องเห็นชัด */
+  --color-tan-500: #a98f6d;
+
+  /* Paper — พื้นการ์ดขาวอุ่น */
+  --color-paper: #fffdf8;
+
+  /* Success */
+  --color-success-100: #e5f2e6;
+  --color-success-600: #257a44;
+  --color-success-700: #1f6b3a;
+
+  /* Warning */
+  --color-warning-100: #fbf0d3;
+  --color-warning-600: #9a6a12;
+  --color-warning-700: #7a520a;
+
+  /* Danger */
+  --color-danger-100: #fdece8;
+  --color-danger-600: #b42318;
+  --color-danger-700: #9b2c1f;
+
+  /* Info (โทนเย็นจุดเดียวเพื่อแยกจาก brand/success) */
+  --color-info-100: #e3effa;
+  --color-info-600: #1b6ac0;
+  --color-info-700: #185fa3;
+
+  /* ---------- Typography (Noto Sans Lao ผ่าน --font-noto-lao ใน layout) ---------- */
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.5;
+  --text-body-sm: 0.875rem;
+  --text-body-sm--line-height: 1.571;
+  --text-body: 1rem;
+  --text-body--line-height: 1.75;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.667;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.6;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.5;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.4;
+  --text-display: 2.25rem;
+  --text-display--line-height: 1.334;
+
+  /* ---------- Radius (มีความหมาย: ปุ่ม/อินพุต 12, การ์ด 16-20, พิลล์เฉพาะ badge) ---------- */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-2xl: 1.5rem;
+  --radius-pill: 999px;
+
+  /* ---------- Shadow (3 ระดับ: card / pop / modal) ---------- */
+  --shadow-card: 0 1px 2px rgb(59 35 18 / 0.06), 0 4px 16px rgb(59 35 18 / 0.06);
+  --shadow-pop: 0 4px 8px rgb(59 35 18 / 0.08), 0 12px 32px rgb(59 35 18 / 0.12);
+  --shadow-modal: 0 8px 16px rgb(59 35 18 / 0.12), 0 24px 64px rgb(59 35 18 / 0.18);
 }
 
-/* ຕັ້ງຄ່າ Custom Theme ສຳລັບ Tailwind v4 */
+/* ---------- Semantic: ความหมาย (หน้าเว็บใช้ชั้นนี้เท่านั้น) ---------- */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  /* ບອກໃຫ້ font-sans ຮຽກໃຊ້ CSS Variable ຂອງ Noto Sans Lao */
   --font-sans: var(--font-noto-lao), ui-sans-serif, system-ui, sans-serif;
+
+  --color-page: var(--color-coffee-50);
+  --color-surface: var(--color-paper);
+  --color-surface-muted: var(--color-coffee-100);
+  --color-surface-hover: var(--color-neutral-100);
+  --color-surface-inverse: var(--color-coffee-950);
+
+  --color-ink: var(--color-neutral-900);
+  --color-ink-secondary: var(--color-neutral-700);
+  --color-ink-muted: var(--color-neutral-600);
+  --color-ink-inverse: #ffffff;
+
+  --color-line: var(--color-coffee-200);
+  --color-line-strong: var(--color-tan-500);
+
+  --color-brand: var(--color-coffee-600);
+  --color-brand-hover: var(--color-coffee-700);
+  --color-brand-active: var(--color-coffee-800);
+  --color-brand-subtle: var(--color-coffee-100);
+  --color-brand-ink: var(--color-coffee-700);
+
+  --color-accent: var(--color-caramel-500);
+  --color-accent-ink: var(--color-caramel-700);
+  --color-accent-subtle: var(--color-caramel-100);
+
+  --color-success: var(--color-success-600);
+  --color-success-ink: var(--color-success-700);
+  --color-success-subtle: var(--color-success-100);
+
+  --color-warning: var(--color-warning-600);
+  --color-warning-ink: var(--color-warning-700);
+  --color-warning-subtle: var(--color-warning-100);
+
+  --color-danger: var(--color-danger-600);
+  --color-danger-ink: var(--color-danger-700);
+  --color-danger-subtle: var(--color-danger-100);
+
+  --color-info: var(--color-info-600);
+  --color-info-ink: var(--color-info-700);
+  --color-info-subtle: var(--color-info-100);
+
+  --color-focus: var(--color-caramel-600);
+
+  /* alias เก่า (เลิกใช้ในโค้ดใหม่ — ใช้ page/ink แทน) */
+  --color-background: var(--color-page);
+  --color-foreground: var(--color-ink);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background-color: var(--color-coffee-50);
+  color: var(--color-neutral-900);
 }

@@ -1,42 +1,44 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-
-interface Category {
-  id: string;
-  name: string;
-}
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api, queryKeys, type Category } from '@/lib/api';
+import { useToastStore } from '@/store/useToastStore';
 
 export function useCategory() {
-  const [categories, setCategories] = useState<Category[]>([]);
+  const queryClient = useQueryClient();
+  const categoriesQuery = useQuery({
+    queryKey: queryKeys.categories,
+    queryFn: () => api.get<Category[]>('/api/categories'),
+  });
+  const categories = categoriesQuery.data ?? [];
+  const isLoading = categoriesQuery.isLoading;
   const [newCategoryName, setNewCategoryName] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
 
-  // 🚀 ເພີ່ມ State ສຳລັບ Custom Toast Alert
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-
-  const showToast = (message: string, type: 'success' | 'error') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3000);
+  const pushToast = useToastStore((state) => state.push);
+  const showToast = (message: string, type: 'success' | 'error') => pushToast(message, type);
+  const showError = (error: unknown, fallback: string) => {
+    const message = error instanceof Error ? error.message : '';
+    showToast(
+      message && !message.startsWith('fetch') ? message : fallback,
+      'error',
+    );
   };
 
-  // ດຶງຂໍ້ມູນ Category
   const fetchCategories = async () => {
-    try {
-      setIsLoading(true);
-      const res = await fetch('/api/categories');
-      const data = await res.json();
-      setCategories(data);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setIsLoading(false);
-    }
+    await queryClient.invalidateQueries({ queryKey: queryKeys.categories });
+  };
+  const invalidateCategoriesAndProducts = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.categories }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.products }),
+    ]);
   };
 
-  useEffect(() => {
-    fetchCategories();
-  }, []);
+  const createCategoryMutation = useMutation({
+    mutationFn: (name: string) => api.post<Category>('/api/categories', { name }),
+    onSuccess: fetchCategories,
+  });
 
   // ສ້າງ Category ໃໝ່
   const handleCreateCategory = async (e: React.FormEvent) => {
@@ -44,25 +46,57 @@ export function useCategory() {
     if (!newCategoryName.trim()) return;
 
     try {
-      const res = await fetch('/api/categories', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: newCategoryName }),
-      });
-
-      const data = await res.json(); // 🚀 ອ່ານຂໍ້ມູນ JSON ທີ່ Server ສົ່ງກັບມາ
-
-      if (res.ok) {
-        showToast('ເພີ່ມປະເພດສິນຄ້າສຳເລັດ!', 'success');
-        setNewCategoryName('');
-        fetchCategories(); // ໂຫຼດຂໍ້ມູນໃໝ່
-      } else {
-        // 🚀 ແນບ Error ແທ້ຈິງທີ່ສົ່ງມາຈາກ Backend ເຂົ້າໄປໃນ Toast
-        showToast(`ບໍ່ສາມາດເພີ່ມໄດ້: ${data.error || 'ຂໍ້ມູນອາດຈະຊ້ຳກັນ'}`, 'error');
-      }
+      await createCategoryMutation.mutateAsync(newCategoryName);
+      showToast('ເພີ່ມປະເພດສິນຄ້າສຳເລັດ!', 'success');
+      setNewCategoryName('');
     } catch (error) {
       console.error(error);
-      showToast('ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server', 'error');
+      showError(error, 'ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server');
+    }
+  };
+
+  // แก้ไขหมวดหมู่
+  const [editingCategory, setEditingCategory] = useState<Category | null>(null);
+  const [editCategoryName, setEditCategoryName] = useState('');
+
+  const openEditCategory = (category: Category) => {
+    setEditingCategory(category);
+    setEditCategoryName(category.name);
+  };
+  const closeEditCategory = () => setEditingCategory(null);
+
+  const updateCategoryMutation = useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }) =>
+      api.put<Category>('/api/categories/' + id, { name }),
+    onSuccess: invalidateCategoriesAndProducts,
+  });
+
+  const handleUpdateCategory = async () => {
+    if (!editingCategory || !editCategoryName.trim()) return;
+    try {
+      await updateCategoryMutation.mutateAsync({ id: editingCategory.id, name: editCategoryName.trim() });
+      showToast('ແກ້ໄຂປະເພດສິນຄ້າສຳເລັດ!', 'success');
+      closeEditCategory();
+    } catch (error) {
+      showError(error, 'ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server');
+    }
+  };
+
+  // ຢືນຢັນການລຶບປະເພດສິນຄ້າ
+  const [pendingDeleteCategory, setPendingDeleteCategory] = useState<Category | null>(null);
+  const deleteCategoryMutation = useMutation({
+    mutationFn: (id: string) => api.del('/api/categories/' + id),
+    onSuccess: invalidateCategoriesAndProducts,
+  });
+
+  const handleConfirmDeleteCategory = async () => {
+    if (!pendingDeleteCategory) return;
+    try {
+      await deleteCategoryMutation.mutateAsync(pendingDeleteCategory.id);
+      showToast('ລົບປະເພດສິນຄ້າສຳເລັດ!', 'success');
+      setPendingDeleteCategory(null);
+    } catch (error) {
+      showError(error, 'ເກີດຂໍ້ຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ Server');
     }
   };
 
@@ -71,8 +105,19 @@ export function useCategory() {
     newCategoryName,
     setNewCategoryName,
     isLoading,
-    toast, // 🚀 ສົ່ງ Toast ອອກໄປໃຫ້ໜ້າ UI render
     handleCreateCategory,
-    fetchCategories
+    isCreating: createCategoryMutation.isPending,
+    editingCategory,
+    editCategoryName,
+    setEditCategoryName,
+    openEditCategory,
+    closeEditCategory,
+    handleUpdateCategory,
+    isUpdating: updateCategoryMutation.isPending,
+    pendingDeleteCategory,
+    setPendingDeleteCategory,
+    handleConfirmDeleteCategory,
+    isDeleting: deleteCategoryMutation.isPending,
+    fetchCategories,
   };
 }

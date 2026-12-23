@@ -1,47 +1,46 @@
 "use client";
 
 import { useProduct } from "./hooks/useProduct";
+import { useSession } from 'next-auth/react';
+import { Button, Input, Modal } from '@/components/ui';
 
 export default function AdminProductsPage() {
   const {
     products,
     categories,
-    isLoading,
-    toast,
     editingId,
     form,
     categoryModal,
     handleSaveProduct,
     setEditForm,
     handleDeleteProduct,
+    pendingDeleteId,
+    confirmDeleteProduct,
+    cancelDeleteProduct,
   } = useProduct();
+
+  const { data: session } = useSession();
+  const permissions = session?.user?.permissions || [];
+  const isSuperAdmin = !!session?.user?.isSuperAdmin;
+  const canCreateProduct = isSuperAdmin || permissions.includes('CREATE_PRODUCT');
+  const canEditProduct = isSuperAdmin || permissions.includes('EDIT_PRODUCT');
+  const canDeleteProduct = isSuperAdmin || permissions.includes('DELETE_PRODUCT');
 
   // 🚀 Logic Preview: ໃຊ້ຄ່າທີ່ມີ (imageBase64 ຈະມີຄວາມສຳຄັນກວ່າ imageUrl)
   const previewImage = form.imageBase64 || form.imageUrl;
 
   return (
-    <div className="p-4 md:p-8 bg-slate-50/50 min-h-screen font-sans text-slate-800 antialiased relative w-full max-w-[1600px] mx-auto space-y-6 md:space-y-8">
+    <div className="p-4 md:p-8 bg-page min-h-screen font-sans text-ink antialiased relative w-full max-w-[1600px] mx-auto space-y-6 md:space-y-8">
       
-      {/* Toast Alert ແບບມີແອນິເມຊັນຫຼູຫຼາ */}
-      {toast && (
-        <div
-          className={`fixed top-6 right-6 z-50 px-5 py-3.5 rounded-2xl shadow-xl shadow-slate-200/50 text-white font-semibold text-sm flex items-center gap-3 animate-fade-in backdrop-blur-md ${
-            toast.type === "success" ? "bg-emerald-500" : "bg-rose-500"
-          }`}
-        >
-          <span className="text-base">{toast.type === "success" ? "✨" : "⚠️"}</span>
-          {toast.message}
-        </div>
-      )}
-
+      {/* Toast แสดงผ่าน ToastViewport กลางใน Providers แล้ว */}
       {/* Header Section */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-            <span className="p-2 bg-blue-50 text-blue-600 rounded-2xl text-xl">📦</span>
+          <h1 className="text-2xl md:text-3xl font-bold text-ink tracking-tight flex items-center gap-2.5">
+            <span className="p-2 bg-brand-subtle text-brand-ink rounded-2xl text-xl">📦</span>
             ຈັດການເມນູສິນຄ້າ
           </h1>
-          <p className="text-xs md:text-sm text-slate-400 mt-1">ເພີ່ມ, ແກ້ໄຂ ແລະ ຄວບຄຸມລາຍການອາຫານ/ເຄື່ອງດື່ມທັງໝົດໃນຮານຂອງທ່ານ</p>
+          <p className="text-caption md:text-body-sm text-ink-muted mt-1">ເພີ່ມ, ແກ້ໄຂ ແລະ ຄວບຄຸມລາຍການອາຫານ/ເຄື່ອງດື່ມທັງໝົດໃນຮານຂອງທ່ານ</p>
         </div>
       </div>
 
@@ -51,17 +50,17 @@ export default function AdminProductsPage() {
         {/* ---------------------------------------------------- */}
         {/* 📁 ຝັ່ງຊ້າຍ: ຟອມເພີ່ມ/ແກ້ໄຂເມນູ (ເປັນ Sticky เฉพาะจอใหญ่) */}
         {/* ---------------------------------------------------- */}
-        <div className="bg-white p-5 md:p-6 rounded-3xl shadow-sm border border-slate-100 space-y-5 md:sticky md:top-6">
-          <div className="border-b border-slate-50 pb-3">
-            <h2 className="text-base md:text-lg font-bold text-slate-800 flex items-center gap-2">
+        <div className="bg-surface p-5 md:p-6 rounded-xl shadow-card border border-line space-y-5 md:sticky md:top-6">
+          <div className="border-b border-line pb-3">
+            <h2 className="text-body md:text-lg font-bold text-ink flex items-center gap-2">
               {editingId ? (
                 <>
-                  <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                  <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
                   ແກ້ໄຂເມນູສິນຄ້າ
                 </>
               ) : (
                 <>
-                  <span className="w-2 h-2 rounded-full bg-blue-500" />
+                  <span className="w-2 h-2 rounded-full bg-brand-subtle0" />
                   ເພີ່ມເມນູໃໝ່
                 </>
               )}
@@ -71,17 +70,17 @@ export default function AdminProductsPage() {
           <form onSubmit={handleSaveProduct} className="space-y-4 md:space-y-5">
             {/* ສ່ວນເລືອກຮູບພາບ */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+              <label className="block text-caption font-bold uppercase tracking-wider text-ink-muted mb-2">
                 ຮູບພາບສິນຄ້າ
               </label>
-              <div className="flex bg-slate-100 p-1 rounded-xl mb-3 border border-slate-200/50">
+              <div className="flex bg-surface-muted p-1 rounded-xl mb-3 border border-line-strong/50">
                 <button
                   type="button"
                   onClick={() => form.setImageType("file")}
-                  className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${
+                  className={`flex-1 py-2 rounded-lg text-caption font-bold transition-all ${
                     form.imageType === "file" 
-                      ? "bg-white text-blue-600 shadow-sm" 
-                      : "text-slate-500 hover:text-slate-800"
+                      ? "bg-surface text-brand-ink shadow-card" 
+                      : "text-ink-muted hover:text-ink"
                   }`}
                 >
                   📁 ອັບໂຫຼດໄຟລ໌
@@ -89,10 +88,10 @@ export default function AdminProductsPage() {
                 <button
                   type="button"
                   onClick={() => form.setImageType("url")}
-                  className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${
+                  className={`flex-1 py-2 rounded-lg text-caption font-bold transition-all ${
                     form.imageType === "url" 
-                      ? "bg-white text-blue-600 shadow-sm" 
-                      : "text-slate-500 hover:text-slate-800"
+                      ? "bg-surface text-brand-ink shadow-card" 
+                      : "text-ink-muted hover:text-ink"
                   }`}
                 >
                   🔗 ວາງລິ້ງ URL
@@ -100,9 +99,9 @@ export default function AdminProductsPage() {
               </div>
 
               {form.imageType === "file" ? (
-                <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-slate-200 rounded-2xl cursor-pointer hover:bg-slate-50/50 hover:border-blue-400 transition-colors group">
+                <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-line-strong rounded-2xl cursor-pointer hover:bg-page hover:border-brand transition-colors group">
                   <span className="text-xl mb-1 group-hover:scale-110 transition-transform">📸</span>
-                  <span className="text-xs font-medium text-slate-400 group-hover:text-blue-500 transition-colors">
+                  <span className="text-caption font-medium text-ink-muted group-hover:text-brand-ink transition-colors">
                     ກົດເພື່ອເລືອກໄຟລ໌ຮູບພາບ
                   </span>
                   <input
@@ -118,13 +117,14 @@ export default function AdminProductsPage() {
                   value={form.imageUrl}
                   onChange={(e) => form.setImageUrl(e.target.value)}
                   placeholder="ວາງ URL ຂອງຮູບພາບຢູ່ບ່ອນນີ້..."
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm transition-all placeholder:text-slate-300"
+                  className="w-full px-4 py-2.5 bg-surface-muted border border-line-strong rounded-xl focus:outline-none focus:ring-2 focus:ring-focus/20 focus:border-brand text-body-sm transition-all placeholder:text-ink-muted"
                 />
               )}
 
               {/* Preview ຮູບພາບ */}
               {previewImage && (
-                <div className="mt-4 relative w-full h-36 rounded-2xl overflow-hidden border border-slate-100 group shadow-inner">
+                <div className="mt-4 relative w-full h-36 rounded-2xl overflow-hidden border border-line group shadow-inner">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- preview ຮັບ data URL/URL ຜູ້ໃຊ້ ບໍ່ໄດ້ຜ່ານ next/image */}
                   <img
                     src={previewImage}
                     alt="Preview"
@@ -137,7 +137,7 @@ export default function AdminProductsPage() {
                       form.setImageUrl("");
                       form.setImageBase64("");
                     }}
-                    className="absolute top-2.5 right-2.5 bg-slate-900/80 hover:bg-rose-600 text-white w-7 h-7 rounded-xl text-xs flex items-center justify-center transition-all shadow-md active:scale-90"
+                    className="absolute top-2.5 right-2.5 bg-black/60 hover:bg-danger-ink text-white w-7 h-7 rounded-xl text-caption flex items-center justify-center transition-all shadow-md active:scale-90"
                   >
                     ✕
                   </button>
@@ -149,7 +149,7 @@ export default function AdminProductsPage() {
               label="👑 ຊື່ເມນູສິນຄ້າ"
               placeholder="ຕົວຢ່າງ: ອາເມຣິກາໂນ້ເຢັນ"
               value={form.name}
-              onChange={form.setName}
+              onChange={(e) => form.setName(e.target.value)}
             />
             
             <Input
@@ -157,12 +157,12 @@ export default function AdminProductsPage() {
               type="number"
               placeholder="0"
               value={form.price}
-              onChange={form.setPrice}
+              onChange={(e) => form.setPrice(e.target.value)}
             />
 
             {/* ສ່ວນເລືອກປະເພດ */}
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+              <label className="block text-caption font-bold uppercase tracking-wider text-ink-muted mb-1.5">
                 🗂️ ປະເພດເມນູ
               </label>
               <div className="flex gap-2 w-full items-center">
@@ -170,9 +170,9 @@ export default function AdminProductsPage() {
                   <select
                     value={form.categoryId}
                     onChange={(e) => form.setCategoryId(e.target.value)}
-                    className="w-full px-4 py-2.5 border border-slate-200 rounded-xl bg-slate-50 text-slate-700 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all cursor-pointer"
+                    className="w-full px-4 py-2.5 border border-line-strong rounded-xl bg-surface-muted text-ink-secondary text-body-sm font-bold focus:outline-none focus:ring-2 focus:ring-focus/20 focus:border-brand transition-all cursor-pointer"
                   >
-                    <option value="" className="text-slate-400">-- ເລືອກປະເພດ --</option>
+                    <option value="" className="text-ink-muted">-- ເລືອກປະເພດ --</option>
                     {categories.map((cat) => (
                       <option key={cat.id} value={cat.id}>
                         {cat.name}
@@ -180,43 +180,40 @@ export default function AdminProductsPage() {
                     ))}
                   </select>
                 </div>
+                {canCreateProduct && (
                 <button
                   type="button"
                   onClick={() => categoryModal.setIsOpen(true)}
-                  className="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl transition-all active:scale-95 text-lg h-[42px] w-[42px] flex items-center justify-center flex-shrink-0"
+                  className="p-2.5 bg-surface-muted hover:bg-surface-hover text-ink-secondary font-bold rounded-xl transition-all active:scale-95 text-lg h-[42px] w-[42px] flex items-center justify-center flex-shrink-0"
                   title="ເພີ່ມປະເພດໃໝ່"
                 >
                   +
                 </button>
+                )}
               </div>
             </div>
 
-            {/* ປຸ່ມບັນທຶກ */}
-            <button
-              type="submit"
-              className={`w-full py-3 rounded-xl font-bold text-sm text-white shadow-sm transition-all active:scale-[0.98] mt-2 ${
-                editingId 
-                  ? "bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 shadow-orange-100" 
-                  : "bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 shadow-blue-100"
-              }`}
-            >
-              {editingId ? "✨ ອັບເດດຂໍ້ມູນເມນູ" : "💾 ບັນທຶກເມນູເຂົ້າລະບົບ"}
-            </button>
+            {/* ປຸ່ມບັນທຶກ — ສະແດງສະເພາະເມື່ອມີສິດສ້າງ (ເພີ່ມໃໝ່) ຫຼື ແກ້ໄຂ (ຕອນແກ້ໄຂ) */}
+            {(editingId ? canEditProduct : canCreateProduct) && (
+            <Button type="submit" variant="primary" size="lg" className="mt-2 w-full">
+              {editingId ? "ອັບເດດຂໍ້ມູນເມນູ" : "ບັນທຶກເມນູເຂົ້າລະບົບ"}
+            </Button>
+            )}
           </form>
         </div>
 
         {/* ---------------------------------------------------- */}
         {/* 📊 ຝັ່ງຂວາ: ຕາຕະລາງລາຍການເມນູທັງໝົດ */}
         {/* ---------------------------------------------------- */}
-        <div className="lg:col-span-2 bg-white rounded-3xl shadow-sm border border-slate-100 overflow-hidden">
-          <div className="p-4 md:p-6 border-b border-slate-50 flex justify-between items-center bg-white">
+        <div className="lg:col-span-2 bg-surface rounded-xl shadow-card border border-line overflow-hidden">
+          <div className="p-4 md:p-6 border-b border-line flex justify-between items-center bg-surface">
             <div>
-              <h2 className="text-base md:text-lg font-bold text-slate-800">
+              <h2 className="text-body md:text-lg font-bold text-ink">
                 ລາຍການເມນູທັງໝົດ
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">ລາຍຊື່ສິນຄ້າທີ່ກຳລັງເປີດໃຊ້ງານໃນຮ້ານ</p>
+              <p className="text-caption text-ink-muted mt-0.5">ລາຍຊື່ສິນຄ້າທີ່ກຳລັງເປີດໃຊ້ງານໃນຮ້ານ</p>
             </div>
-            <span className="px-3 py-1 bg-blue-50 text-blue-600 text-xs font-bold rounded-full">
+            <span className="px-3 py-1 bg-brand-subtle text-brand-ink text-caption font-bold rounded-full">
               {products.length} ລາຍການ
             </span>
           </div>
@@ -225,7 +222,7 @@ export default function AdminProductsPage() {
           <div className="w-full overflow-x-auto rounded-b-3xl">
             <table className="w-full text-left border-collapse min-w-[600px]">
               <thead>
-                <tr className="bg-slate-50/70 border-b border-slate-100 text-slate-400 text-xs font-bold uppercase tracking-wider">
+                <tr className="bg-surface-muted/70 border-b border-line text-ink-muted text-caption font-bold uppercase tracking-wider">
                   <th className="py-4 px-6 text-center w-20">ຮູບ</th>
                   <th className="py-4 px-4">ชື່ເມນູ</th>
                   <th className="py-4 px-4">ປະເພດ</th>
@@ -233,12 +230,13 @@ export default function AdminProductsPage() {
                   <th className="py-4 px-6 text-center w-28">ຈັດການ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-50 text-slate-700 text-xs md:text-sm font-medium">
+              <tbody className="divide-y divide-line text-ink-secondary text-caption md:text-body-sm font-medium">
                 {products.map((product) => (
-                  <tr key={product.id} className="hover:bg-slate-50/50 transition-colors group">
+                  <tr key={product.id} className="hover:bg-page transition-colors group">
                     {/* ບ່ອນສະແດງຮູບ */}
                     <td className="py-3 px-6 text-center">
-                      <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl overflow-hidden border border-slate-100 shadow-sm mx-auto bg-slate-50">
+                      <div className="w-10 h-10 md:w-11 md:h-11 rounded-xl overflow-hidden border border-line shadow-card mx-auto bg-surface-muted">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- ຮູບສິນຄ້າເປັນ URL ພາຍນອກ ບໍ່ໄດ້ຕັ້ງ remotePatterns */}
                         <img
                           src={product.image || "https://placehold.co/100"}
                           className="w-full h-full object-cover group-hover:scale-110 transition duration-300"
@@ -248,40 +246,44 @@ export default function AdminProductsPage() {
                     </td>
                     
                     {/* ຊື່ເມນູ */}
-                    <td className="py-3 px-4 font-bold text-slate-800">
+                    <td className="py-3 px-4 font-bold text-ink">
                       {product.name}
                     </td>
                     
                     {/* ປະເພດເມນູ */}
                     <td className="py-3 px-4">
-                      <span className="inline-block bg-slate-100 text-slate-600 text-xs px-2.5 py-1 rounded-lg font-bold">
+                      <span className="inline-block bg-surface-muted text-ink-secondary text-caption px-2.5 py-1 rounded-lg font-bold">
                         {product.category?.name || "ທົ່ວໄປ"}
                       </span>
                     </td>
                     
                     {/* ລາຄາ */}
-                    <td className="py-3 px-4 text-right font-black text-blue-600 text-sm md:text-base">
+                    <td className="py-3 px-4 text-right font-bold text-brand-ink text-body-sm md:text-body">
                       {product.price.toLocaleString()}{" "}
-                      <span className="text-xs font-normal text-slate-400">ກີບ</span>
+                      <span className="text-caption font-normal text-ink-muted">ກີບ</span>
                     </td>
                     
                     {/* ປຸ່ມກົດ Action */}
                     <td className="py-3 px-6 text-center">
                       <div className="flex items-center justify-center gap-2">
+                        {canEditProduct && (
                         <button
                           onClick={() => setEditForm(product)}
-                          className="w-8 h-8 flex items-center justify-center bg-slate-50 hover:bg-amber-50 text-slate-500 hover:text-amber-600 rounded-xl transition-colors active:scale-90 shadow-sm text-xs"
+                          className="w-8 h-8 flex items-center justify-center bg-surface-muted hover:bg-accent-subtle text-ink-muted hover:text-accent-ink rounded-xl transition-colors active:scale-90 shadow-card text-caption"
                           title="ແກ້ໄຂ"
                         >
                           ✏️
                         </button>
+                        )}
+                        {canDeleteProduct && (
                         <button 
                           onClick={() => handleDeleteProduct(product.id)}
-                          className="w-8 h-8 flex items-center justify-center bg-slate-50 hover:bg-rose-50 text-slate-500 hover:text-rose-600 rounded-xl transition-colors active:scale-90 shadow-sm text-xs"
+                          className="w-8 h-8 flex items-center justify-center bg-surface-muted hover:bg-danger-subtle text-ink-muted hover:text-danger-ink rounded-xl transition-colors active:scale-90 shadow-card text-caption"
                           title="ລຶບ"
                         >
                           🗑️
                         </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -289,7 +291,7 @@ export default function AdminProductsPage() {
 
                 {products.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-12 text-center text-slate-400 font-medium">
+                    <td colSpan={5} className="py-12 text-center text-ink-muted font-medium">
                       📭 ບໍ່ມີລາຍການເມນູສິນຄ້າໃນລະບົບ
                     </td>
                   </tr>
@@ -299,25 +301,52 @@ export default function AdminProductsPage() {
           </div>
         </div>
 
-      </div>
-    </div>
-  );
-}
+        <Modal
+          open={categoryModal.isOpen}
+          onClose={() => categoryModal.setIsOpen(false)}
+          title="ເພີ່ມປະເພດສິນຄ້າໃໝ່"
+          size="sm"
+        >
+          <form onSubmit={categoryModal.handleCreate} className="space-y-4">
+            <Input
+              label="ຊື່ປະເພດສິນຄ້າ"
+              placeholder="ເຊັ່ນ: ກາເຟຮ້ອນ, ເບເກີຣີ"
+              value={categoryModal.name}
+              onChange={(e) => categoryModal.setName(e.target.value)}
+              autoFocus
+            />
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="secondary" onClick={() => categoryModal.setIsOpen(false)}>
+                ຍົກເລີກ
+              </Button>
+              <Button type="submit" variant="primary">
+                ບັນທຶກ
+              </Button>
+            </div>
+          </form>
+        </Modal>
 
-// ປັບປຸງ Reusable Input Component ໃຫ້ຫຼູຫຼາ ແລະ ເປັນ Responsive
-function Input({ label, value, onChange, type = "text", placeholder }: any) {
-  return (
-    <div>
-      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-        {label}
-      </label>
-      <input
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 text-sm font-bold transition-all placeholder:text-slate-300"
-      />
+        <Modal
+          open={pendingDeleteId !== null}
+          onClose={cancelDeleteProduct}
+          title="ຢືນຢັນການລຶບສິນຄ້າ"
+          size="sm"
+          footer={(
+            <>
+              <Button variant="secondary" onClick={cancelDeleteProduct}>
+                ຍົກເລີກ
+              </Button>
+              <Button variant="danger" onClick={confirmDeleteProduct}>
+                ລຶບສິນຄ້າ
+              </Button>
+            </>
+          )}
+        >
+          <p className="text-body-sm text-ink-secondary">
+            ທ່ານຕ້ອງການລຶບສິນຄ້ານີ້ແທ້ບໍ່? ການກະທຳນີ້ບໍ່ສາມາດຍົກເລີກໄດ້
+          </p>
+        </Modal>
+      </div>
     </div>
   );
 }

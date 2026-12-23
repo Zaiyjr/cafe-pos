@@ -1,102 +1,92 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
 import { useCartStore } from "@/store/useCartStore";
-
-// 🚀 ປັບປຸງ Type ຂອງສິນຄ້າໃຫ້ຮອງຮັບ ຮູບພາບ ແລະ ປະເພດ
-interface Product {
-  id: string;
-  name: string;
-  price: number;
-  description: string | null;
-  image: string | null;
-  categoryId: string;
-  category: {
-    id: string;
-    name: string;
-  } | null;
-}
-
-// 🚀 ເພີ່ມ Type ຂອງປະເພດສິນຄ້າ (Category)
-interface Category {
-  id: string;
-  name: string;
-}
+import { useUiStore } from "@/store/useUiStore";
+import { api, queryKeys, type Product, type Category, type PaymentMethod } from "@/lib/api";
 
 export function usePos() {
-  const [products, setProducts] = useState<Product[]>([]);
-  // 🚀 ເພີ່ມ State ສຳລັບເກັບຂໍ້ມູນ ປະເພດສິນຄ້າ
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  // 🚀 ເພີ່ມ States ສຳລັບຄວບຄຸມ Modal ການຊຳລະເງິນ
-  const [isCheckoutModalOpen, setIsCheckoutModalOpen] =
-    useState<boolean>(false);
-  const [checkoutStatus, setCheckoutStatus] = useState<
-    "idle" | "scanning" | "success" | "error"
-  >("idle");
-  // ດຶງ Functions ມາຈາກ Zustand Store ທີ່ເຮົາສ້າງໄວ້
-  const { cart, addToCart, updateQuantity, getTotalPrice, clearCart } =
+  const queryClient = useQueryClient();
+  const productsQuery = useQuery({
+    queryKey: queryKeys.products,
+    queryFn: () => api.get<Product[]>("/api/products"),
+  });
+  const categoriesQuery = useQuery({
+    queryKey: queryKeys.categories,
+    queryFn: () => api.get<Category[]>("/api/categories"),
+  });
+  const products = productsQuery.data ?? [];
+  const categories = categoriesQuery.data ?? [];
+  const isLoading = productsQuery.isLoading || categoriesQuery.isLoading;
+  // Modal ชำระเงินย้ายไป UI store กลาง (sidebar/checkout ใช้ร่วมกัน)
+  const isCheckoutModalOpen = useUiStore((state) => state.checkoutOpen);
+  const checkoutStatus = useUiStore((state) => state.checkoutStatus);
+  const setIsCheckoutModalOpen = useUiStore((state) => state.setCheckoutOpen);
+  const setCheckoutStatus = useUiStore((state) => state.setCheckoutStatus);
+  const { cart, addToCart, updateQuantity, getTotalPrice, clearCart, setScope } =
     useCartStore();
 
-  // 1. Logic ໃນການດຶງຂໍ້ມູນເມນູ ແລະ ປະເພດສິນຄ້າມາຈາກ API
+  // ການຊຳລະເງິນ: ເງິນສົດ (ຮັບ/ທອນ) ຫຼື ໂອນຜ່ານ QR
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("CASH");
+  const [cashReceived, setCashReceived] = useState("");
+  const total = getTotalPrice();
+  const receivedAmount = cashReceived.trim() === "" ? 0 : Number(cashReceived);
+  const changeAmount = Number.isFinite(receivedAmount) ? Math.max(0, receivedAmount - total) : 0;
+  const shortfall = Number.isFinite(receivedAmount) ? Math.max(0, total - receivedAmount) : 0;
+  const insufficientCash =
+    paymentMethod === "CASH" && Number.isFinite(receivedAmount) && receivedAmount < total;
+  const canConfirmPayment =
+    cart.length > 0 && (paymentMethod === "TRANSFER" || (Number.isFinite(receivedAmount) && receivedAmount >= total));
+
+  // ผูกตะกร้ากับร้าน+ผู้ใช้ปัจจุบันเสมอ (เปลี่ยนบัญชี/ร้าน = โหลดตะกร้าของขอบเขตนั้นแทน)
+  const { data: session } = useSession();
+  const cartScopeKey = session?.user
+    ? `${session.user.tenantId ?? "super"}:${session.user.id}`
+    : null;
   useEffect(() => {
-    async function fetchData() {
-      try {
-        setIsLoading(true);
-        // 🚀 Fetch ພ້ອມກັນທັງ Products ແລະ Categories ເພື່ອຄວາມໄວ
-        const [prodRes, catRes] = await Promise.all([
-          fetch("/api/products"),
-          fetch("/api/categories"),
-        ]);
+    setScope(cartScopeKey);
+  }, [cartScopeKey, setScope]);
 
-        if (prodRes.ok) {
-          const prodData = await prodRes.json();
-          setProducts(prodData);
-        }
-
-        if (catRes.ok) {
-          const catData = await catRes.json();
-          setCategories(catData);
-        }
-      } catch (error) {
-        console.error("Failed to fetch POS data:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    fetchData();
-  }, []);
-
-  // 🚀 1. ຟັງຊັນຕອນກົດ Checkout ຢູ່ໜ້າຕະກ້າ: ໃຫ້ເປີດໜ້າຕ່າງ QR Code ຂຶ້ນມາກ່ອນ
+  // 🚀 1. ຕອນກົດ Checkout: ເປີດໜ້າຕ່າງຮັບເງິນ (default ເງິນສົດພໍດີ)
   const openCheckoutModal = () => {
     if (cart.length === 0) return;
+    setPaymentMethod("CASH");
+    setCashReceived(String(getTotalPrice()));
     setCheckoutStatus("scanning");
     setIsCheckoutModalOpen(true);
   };
 
-  // 🚀 2. ຟັງຊັນຢືນຢັນການຈ່າຍເງິນ (ຕອນພະນັກງານກົດ "ຢືນຢັນການຮັບເງິນ/ສະແກນສຳເລັດ")
-  const confirmPayment = async () => {
-    try {
-      const response = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: cart.map((item) => ({
-            productId: item.id,
-            quantity: item.quantity,
-            price: item.price,
-      
-          })),
-          totalAmount: getTotalPrice(),
-        }),
-      });
+  // mutation เดียวสำหรับส่งออเดอร์ — server ຄິດໄລ່ລາຄາ ແລະ ເງິນທອນເອງ
+  const submitOrderMutation = useMutation({
+    mutationFn: (payload: { paymentMethod: PaymentMethod; cashReceived?: number }) =>
+      api.post<{ success: boolean }>("/api/orders", {
+        items: cart.map((item) => ({
+          productId: item.id,
+          quantity: item.quantity,
+        })),
+        paymentMethod: payload.paymentMethod,
+        cashReceived: payload.cashReceived,
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["stats"] }),
+        queryClient.invalidateQueries({ queryKey: ["orders"] }),
+      ]);
+    },
+  });
 
-      if (response.ok) {
-        setCheckoutStatus("success");
-        clearCart(); // ລ້າງຕະກ້າ
-      } else {
-        setCheckoutStatus("error");
-      }
+  // 🚀 2. ຢືນຢັນການຮັບເງິນ — ກວດເງິນສົດພໍກ່ອນສົ່ງ API
+  const confirmPayment = async () => {
+    if (!canConfirmPayment) return;
+    try {
+      await submitOrderMutation.mutateAsync({
+        paymentMethod,
+        cashReceived: paymentMethod === "CASH" ? receivedAmount : undefined,
+      });
+      setCheckoutStatus("success");
+      clearCart();
     } catch (error) {
       console.error("Checkout error:", error);
       setCheckoutStatus("error");
@@ -106,35 +96,8 @@ export function usePos() {
   const closeCheckoutModal = () => {
     setIsCheckoutModalOpen(false);
     setCheckoutStatus("idle");
-  };
-
-  // 2. Logic ຕອນກົດຊຳລະເງິນ (Checkout)
-  const handleCheckout = async () => {
-    if (cart.length === 0) return;
-
-    try {
-      const response = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          items: cart.map((item) => ({
-            productId: item.id,
-            quantity: item.quantity,
-            price: item.price,
-          })),
-          totalAmount: getTotalPrice(),
-        }),
-      });
-
-      if (response.ok) {
-        alert("🎉 ບັນທຶກອໍເດີ້ ແລະ ອອກໃບບິນສຳເລັດ!");
-        clearCart(); // ລ້າງຕະກ້າເມື່ອຈ່າຍເງິນແລ້ວ
-      } else {
-        alert("❌ ມີຂໍ້ຜິດພາດໃນການຊຳລະເງິນ");
-      }
-    } catch (error) {
-      console.error("Checkout error:", error);
-    }
+    setPaymentMethod("CASH");
+    setCashReceived("");
   };
 
   // 🚀 Return logic ທັງໝົດ ແລະ categories ອອກໄປໃຫ້ UI ໃຊ້
@@ -148,7 +111,16 @@ export function usePos() {
     addToCart,
     updateQuantity,
     getTotalPrice,
-    handleCheckout,
+    total,
+    paymentMethod,
+    setPaymentMethod,
+    cashReceived,
+    setCashReceived,
+    changeAmount,
+    shortfall,
+    insufficientCash,
+    canConfirmPayment,
+    isSubmitting: submitOrderMutation.isPending,
 
     openCheckoutModal,
     confirmPayment,
